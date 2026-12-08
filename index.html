@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="ESIC刷物理">
 <meta name="theme-color" content="#A51C30">
 <script>window.PLAN_SYNC={"url": "https://pijljjeypqnbypjzfewn.supabase.co", "key": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpamxqamV5cHFuYnlwanpmZXduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg0NTA2NzcsImV4cCI6MjEwNDAyNjY3N30.aEeOZHWf3sad4Xa_juNjHGQ4LeXX55aCUMql7ENvYk8", "table": "progress"};</script>
-<script src="config.js?v=20261208113422"></script>
+<script src="config.js?v=20261208124533"></script>
 <style>
 :root{--crimson:#A51C30;--crimson-d:#6F1220;--crimson-l:#C8455A;--bg:#f7f5f5;--card:#fff;
   --ink:#1e232a;--muted:#6e7681;--line:#e6e2e2;--hi:#fdf3f4;--green:#1E7A34;--green-l:#e6f4ea;
@@ -1557,8 +1557,13 @@ function hasPartAnswers(it){if(PLAN.chapterCodes||PLAN.learning?.subject==='CIE 
 function partAnswerText(it,i){const rows=PART_ANSWERS[it.id]?.[i];return rows?rows.map(([label,answer])=>`<section><b>${esc(label)}</b><p>${esc(answer)}</p></section>`).join(''):'';}
 function partAnswerHtml(it,i){
   if(!hasPartAnswers(it))return '';
-  const text=partAnswerText(it,i),src=it.ap?.length===it.i.length?it.ap[i]:null,size=PART_ANSWER_SIZES[src];
+  const text=partAnswerText(it,i),src=it.partFixes?.[i]?.answer||(it.ap?.length===it.i.length?it.ap[i]:null),size=PART_ANSWER_SIZES[src];
   if(!text&&!src)return '';
+  const fix=it.partFixes?.[i];
+  if(fix&&(fix.answer||fix.label||fix.marks!=null)){
+    const label=esc(subjectCorrectionLabel(fix,'answer',it.partLabels?.[i]));
+    return `<aside class="part-answer" data-part-answer="${i}" hidden><div class="part-answer-title">${label}</div><img src="${IMG(src)}" alt="${label}"></aside>`;
+  }
   if(it.original===true&&PLAN.learning?.subject==='CIE 9701'){
     return `<aside class="part-answer" data-part-answer="${i}" hidden><div class="part-answer-title">参考评分要点 · 本段小问</div>${text||`<img src="${IMG(src)}" alt="本段小问参考评分要点">`}</aside>`;
   }
@@ -1739,7 +1744,7 @@ function partAnswerHtml(it,i){
   addEventListener('resize',schedule);schedule();
 })();
 
-const BUILD='20261208113422';
+const BUILD='20261208124533';
 const SY=window.PLAN_SYNC||{};
 const MOCK=new URLSearchParams(location.search).get('mock');
 const $=s=>document.querySelector(s);
@@ -2248,9 +2253,9 @@ function renderSet(){const s=setOf(doSet);if(!studentSetVisible(s)){doSet=null;r
     const sourceSeen=new Set();
     for(const it of stItems){const at=attempts[it.id]||{},done=!!at.s,ink=hasInk(it.id),nt=notes[it.id],sm=selfOf(it.id);
       const stt=done?(sm?(sm.full?`<b style="color:var(--green)">✓ 自评满分 ${sm.s}/${sm.t}</b>`:`<b style="color:var(--crimson)">自评 ${sm.s}/${sm.t} · 待强化</b>`):'<b style="color:#1d4ed8">已提交</b>'):ink?'写了一些':'';
-      html+=`<div class="qbox ${done?(sm&&!sm.full?'bad':'ok'):''}"><div class="p2q"><div class="th" data-write="${it.id}"><img loading="lazy" src="${IMG(it.i[0])}" alt=""></div>
+      html+=`<div class="qbox ${done?(sm&&!sm.full?'bad':'ok'):''}"><div class="p2q"><div class="th" data-write="${it.id}"><img loading="lazy" src="${IMG(it.partFixes?.[0]?.question||it.i[0])}" alt=""></div>
         <div class="info"><span class="no">#${pad(it.n)}</span> ${esc(it.o)}${learningMarks(it)?` <span class="n">${learningMarks(it)} 分</span>`:''}<small>${learningTopic(it)?`考纲 ${learningTopic(it)} · `:''}${it.d?`难度 ${dstar(it)} · `:''}${it.i.length} 页${stt?' · '+stt:''}${gradeTag(it.id)}${flagged(it.id)?' · 📝 重点':''}</small></div>
-        <div style="display:flex;flex-direction:column;gap:6px"><button class="${done?'':'primary'} sm" data-write="${it.id}">${done?'打开题目':ink?'继续作答':'开始作答'}</button>${SUBJECT_PAGE&&done?`<button class="sm" data-mark="${it.id}" aria-pressed="${wrong.has(it.id)}">${wrong.has(it.id)?'已加入错题本':'加入错题本'}</button>`:''}</div></div>${sourceRecordHtml(it.id,sourceSeen)}</div>`;}
+        <div style="display:flex;flex-direction:column;gap:6px"><button class="${done?'':'primary'} sm" data-write="${it.id}">${done?'打开题目':ink?'继续作答':'开始作答'}</button>${SUBJECT_PAGE&&done?`<button class="sm" data-mark="${it.id}" aria-pressed="${wrong.has(it.id)}">${wrong.has(it.id)?'已加入错题本':'加入错题本'}</button>`:''}</div></div>${sourceRecordHtml(it.id,sourceSeen)}${CHEM_PAGE?subjectMaterials(it,PLAN.imgBase):''}</div>`;}
     const sn=hw?stItems.filter(i=>attempts[i.id]&&attempts[i.id].s).length:submittedN(doSet),nn=hw?stItems.length:n,gs=setGrade(doSet);
     html+=`<div class="dock2"><span class="n">已提交 <b>${sn}</b> / ${nn}${gs.n?` · 老师已批 <b>${gs.n}</b>/${nn}`:''}</span><span class="grow"></span><span class="n">打开原题，继续作答或查看反馈</span></div>`;}
 
@@ -3172,12 +3177,14 @@ async function openWriter(q,opts){if(W.resetting&&W.q!==q)return;opts=opts||{};c
   $('#wTitle').textContent=`#${pad(it.n)} ${it.o} · ${subjectChapter(setOf(realSetOf(it))?.ch||it.ch)}${learningMarks(it)?` · ${learningMarks(it)} 分`:''}${it.mc===1&&at.s?(at.ok?' · ✓ 答对':` · ✗ ${at.a?'你选 '+at.a:'未作答'} · 答案 ${it.L}`):''}`;
   $('#wTools').innerHTML=toolbarHtml()+`<button class="tb" data-tool="marker" aria-pressed="false" title="标记错处：点一下做错的那一问">❌</button><button class="tb" data-act="clear" title="清空本题个人笔迹，保留老师批改，可撤销">🗑</button><button class="tb wide" data-act="old" hidden aria-pressed="false" title="重做时显示上次的笔迹（淡色）">👀 上次笔迹</button>`;
   resetView();
-  wetFree();cancelStroke();setTimeout(pruneCVS,0);$('#wInner').innerHTML=sourceRecordHtml(q)+it.i.map((src,i)=>`<div class="strip" data-i="${i}"><img src="${IMG(src)}" alt=""${inkPadCss(it,i)}><canvas data-q="${q}" data-i="${i}"></canvas></div>`+partAnswerHtml(it,i)).join('')+writerChoices(it)+`<div class="wans" id="wAnsBox" hidden></div><div class="selfmark" id="wSelf" hidden></div><div style="height:30vh"></div>`;
+  wetFree();cancelStroke();setTimeout(pruneCVS,0);$('#wInner').innerHTML=sourceRecordHtml(q)+(CHEM_PAGE?subjectMaterials(it,PLAN.imgBase):'')+it.i.map((src,i)=>`<div class="strip" data-i="${i}"><img src="${IMG(src)}" alt=""${inkPadCss(it,i)}><canvas data-q="${q}" data-i="${i}"></canvas></div>`+partAnswerHtml(it,i)).join('')+writerChoices(it)+`<div class="wans" id="wAnsBox" hidden></div><div class="selfmark" id="wSelf" hidden></div><div style="height:30vh"></div>`;
+  if(it.partFixes)correctSubjectCanvases($('#wInner'),it,PLAN.imgBase);
+  if(it.context?.length)addSubjectPartMaterials($('#wInner'),it,PLAN.imgBase);
   W.partAnswers=!!at.s;
   wProg();
   const i=W.list.indexOf(q);$('#wPrev').disabled=i<=0;$('#wNext').disabled=i<0||i>=W.list.length-1;
   const saved=await loadInk(q);if(W.q!==q||request!==W.openSeq||generation!==SGEN||!wr.classList.contains('on'))return;
-  {const inner=$('#wInner');[...inner.querySelectorAll('.strip:not(.nb):not(.ans)')].forEach((st,k)=>{if(nbHas(q,k))st.insertAdjacentHTML('afterend',nbHtml(q,k,true));});nbSlots();}
+  {const inner=$('#wInner');[...inner.querySelectorAll('.strip:not(.nb):not(.ans):not(.exam-previous-strip)')].forEach((st,k)=>{if(nbHas(q,k))st.insertAdjacentHTML('afterend',nbHtml(q,k,true));});nbSlots();}
   W.prevSelf=selfOf(q);
   if(grades[q]||(attempts[q]&&attempts[q].s))showGradeBox(q);
   W.old=[];if(!at.s)setColor(DRAW.color==='#dc2626'?'#1e232a':DRAW.color);
@@ -3198,7 +3205,7 @@ $('#wZoom').onclick=()=>VP.zoomStep(1/VZ.z);
 document.addEventListener('click',e=>{const z=e.target.closest('[data-zoom]');if(!z)return;VP.zoomStep(z.dataset.zoom==='+'?1.25:1/1.25);});
 /* 每段题图后均可加笔记；已有笔记区的段落不重复给入口。 */
 function nbSlots(){const q=W.q;if(!q)return;
-  [...$('#wInner').querySelectorAll('.strip:not(.nb):not(.ans)')].forEach((st,k)=>{const nx=st.nextElementSibling;if(nx&&(nx.classList.contains('nb')||nx.classList.contains('nbslot')))return;
+  [...$('#wInner').querySelectorAll('.strip:not(.nb):not(.ans):not(.exam-previous-strip)')].forEach((st,k)=>{const nx=st.nextElementSibling;if(nx&&(nx.classList.contains('nb')||nx.classList.contains('nbslot')))return;
     st.insertAdjacentHTML('afterend',`<div class="nbslot" data-nbs="${q}" data-k="${k}"><button class="sm" data-nbadd="${q}" data-k="${k}">📝 加笔记区</button></div>`);});}
 function writerChoices(it){if(it.mc!==1)return '';const at=attempts[it.id]||{};return `<div class="opts writer-choices">${['A','B','C','D'].map(L=>`<button class="opt ${at.s?(L===it.L?'right':at.a===L?'wrongsel':''):at.a===L?'sel':''}" data-ans="${L}" data-q="${it.id}" ${at.s?'disabled':''}>${L}</button>`).join('')}</div>`;}
 function wStatus(){const at=attempts[W.q]||{},it=byId.get(W.q);if(!it)return;const submitted=!!at.s,isP1=it.mc===1,g=grades[W.q];
@@ -3232,9 +3239,11 @@ $('#wPartAnswers').onclick=()=>{if(!attempts[W.q]?.s)return;W.partAnswers=!W.par
 $('#wAns').onclick=()=>{const it=byId.get(W.q);const box=$('#wAnsBox'),sm=$('#wSelf');const show=box.hidden;box.hidden=!show;sm.hidden=!show;
   if(show){W.partAnswers=true;wStatus();nbSlots();const hd=`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>${learningSchemeLabel(it,'完整评分方案')}</b><span class="n">逐问对照；自评选做</span><span class="grow"></span><button class="sm" data-nbtop="${it.id}">📝 加笔记区</button></div>`;
     box.innerHTML=(it.a&&it.a.length)?hd+it.a.map((x,k)=>`<div class="strip ans" data-i="${AB+k}"><img src="${IMG(x)}" alt=""><canvas data-q="${it.id}" data-i="${AB+k}"></canvas></div>`).join('')+'<div class="n" style="margin-top:6px">可以直接在评分方案上手写批注（随本题批注入库；老师端、复习页都能看到）</div>':hd+'<div class="n">本题没有收录答案</div>';
+    if(it.partFixes)correctSubjectCanvases(box,it,PLAN.imgBase);
+  if(it.context?.length)addSubjectPartMaterials(box,it,PLAN.imgBase);
     loadInk(it.id).then(()=>{if(W.q!==it.id)return;box.querySelectorAll('canvas').forEach(cv=>{bindCanvas(cv,it.id,+cv.dataset.i,()=>false,()=>$('#wBody'));const img=cv.previousElementSibling;if(img.complete&&img.naturalWidth)fitCanvas(cv);else img.onload=()=>fitCanvas(cv);});});
     renderSelf();panTo(box,52);}};
-document.addEventListener('click',e=>{const b=e.target.closest('[data-nbtop]');if(!b)return;const q=b.dataset.nbtop;const strips=[...$('#wInner').querySelectorAll('.strip:not(.nb):not(.ans)')];const k=strips.length-1;if(k<0)return;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-nbtop]');if(!b)return;const q=b.dataset.nbtop;const strips=[...$('#wInner').querySelectorAll('.strip:not(.nb):not(.ans):not(.exam-previous-strip)')];const k=strips.length-1;if(k<0)return;
   const slot=$('#wInner').querySelector(`.nbslot[data-k="${k}"] [data-nbadd]`);if(slot){slot.click();panTo(strips[k].nextElementSibling,12);return;}
   const nb=$('#wInner').querySelector(`.strip.nb[data-k="${k}"]`);if(nb)panTo(nb,12);});
 function renderSelf(){const it=byId.get(W.q),cur=selfOf(W.q),prev=W.prevSelf;const tot=learningMarks(it)||(cur&&cur.t)||(prev&&prev.t)||null;let s=cur?cur.s:(tot||0);
@@ -3284,7 +3293,7 @@ function renderWrong(){
   const left=all.filter(i=>!mastered.has(i.id)),done=all.filter(i=>mastered.has(i.id));
   const cards=rows=>`<div class="wgrid">${rows.map(r=>{const m=DATA.chapters[r.ch],ok=mastered.has(r.id);
     return `<div class="qcard"><div class="chd"><span class="no">#${pad(r.n)}</span><span class="tag">${subjectChapter(r.ch)} ${m?m.cn:''}</span>${dtag(r)}${flagged(r.id)?'<span title="有批注笔记">📝</span>':''}</div>
-      <div class="thumb" data-open="${r.id}"><img loading="lazy" src="${IMG(r.i[0])}" alt=""></div>
+      <div class="thumb" data-open="${r.id}"><img loading="lazy" src="${IMG(r.partFixes?.[0]?.question||r.i[0])}" alt=""></div>
       <div class="cft">${esc(r.o)} · ${setLabel(r.ys)}${learningTopic(r)?` · 考纲 ${learningTopic(r)}`:''}</div>
       <div class="cf"><button data-open="${r.id}">看题</button>${ok?`<button data-unmaster="${r.id}">重新复习</button>`:`<button class="mk" aria-pressed="true" data-mark="${r.id}">移除</button>`}</div></div>`;}).join('')}</div>`;
   const byPaper=rows=>{const m=new Map();for(const i of rows){if(!m.has(i.p))m.set(i.p,[]);m.get(i.p).push(i);}return m;};
@@ -3313,10 +3322,12 @@ function renderAnnot(kind){const items=flaggedItems(kind);shown=items.slice().so
 async function paintAnnot(el){const q=el.dataset.q;let strokes=pending.ink[q]||inkCache[q];const g0=SGEN;
   if(!strokes){try{const j=await rpc('get_ink',{p_token:session.token,p_qid:q});if(g0!==SGEN)return;strokes=(j.ok&&j.strokes)||[];inkCache[q]=strokes;}catch(e){strokes=[];}}
   if(!INKS[q]){INKS[q]=strokes.slice();INKLOADED.add(q);}const tg=grades[q]&&!gradeStale(q)?await loadGrade(q):null;
-  [...el.querySelectorAll('.strip:not(.nb):not(.ans)')].forEach((st,k)=>{if(strokes.some(s=>s.i===NB+k)&&!(st.nextElementSibling&&st.nextElementSibling.classList.contains('nb')))st.insertAdjacentHTML('afterend',nbHtml(q,k,false));});
-  if(strokes.some(s=>s.i>=AB)&&!el.querySelector('.strip.ans')){const it=byId.get(q);el.insertAdjacentHTML('beforeend',(it&&it.a||[]).map((src,k)=>strokes.some(s=>s.i===AB+k)?`<div class="n" style="margin:4px 0">评分方案（有批注）</div><div class="strip ans" data-i="${AB+k}"><img loading="lazy" src="${IMG(src)}" alt=""><canvas></canvas></div>`:'').join(''));}
+  [...el.querySelectorAll('.strip:not(.nb):not(.ans):not(.exam-previous-strip)')].forEach((st,k)=>{if(strokes.some(s=>s.i===NB+k)&&!(st.nextElementSibling&&st.nextElementSibling.classList.contains('nb')))st.insertAdjacentHTML('afterend',nbHtml(q,k,false));});
+  if(strokes.some(s=>s.i>=AB)&&!el.querySelector('.strip.ans')){const it=byId.get(q);el.insertAdjacentHTML('beforeend',(it&&it.a||[]).map((src,k)=>strokes.some(s=>s.i===AB+k||it.partFixes?.[k]?.answer&&s.i===500+AB+k)?`<div class="n" style="margin:4px 0">评分方案（有批注）</div><div class="strip ans" data-i="${AB+k}"><img loading="lazy" src="${IMG(src)}" alt=""><canvas></canvas></div>`:'').join(''));}
+  const item=byId.get(q);if(item?.partFixes)correctSubjectCanvases(el,item,PLAN.imgBase);
   const draw=()=>el.querySelectorAll('.strip').forEach(st=>{const bg=st.firstElementChild,cv=st.querySelector('canvas');const r=bg.getBoundingClientRect();if(!r.width)return;const dpr=devicePixelRatio||1;cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);cv.style.height=r.height+'px';
     const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.lineCap='round';c.lineJoin='round';const i=+st.dataset.i;for(const s of strokes)if(s.i===i)drawStroke(c,s,r.width);if(tg)for(const s of tg.strokes||[])if(s.i===i)drawStroke(c,s,r.width);});
+  el.querySelectorAll('[data-original-strip]').forEach(history=>history.ontoggle=draw);
   el.querySelectorAll('img').forEach(im=>{if(im.complete&&im.naturalWidth)draw();else im.onload=draw;});setTimeout(draw,200);}
 /* 复习模式（选择题） */
 let rvDeck=[],rvAt=0,rvShown=false;
@@ -3325,7 +3336,7 @@ function reviewEnd(){$('#rv').classList.remove('on');document.body.style.overflo
 function answerHtml(it){const key=it.id.split(':')[1]+'#Q'+it.q,ex=EXPL[key];
   if(it.mc===1&&ex)return `<div class="row2"><b>答案：${it.L||'?'}</b> · ${esc(ex.point||'')}</div>`+['A','B','C','D'].map(L=>`<div class="row2"><span class="${L===it.L?'ok':'bad'}">${L===it.L?'✓':'✗'} ${L}</span> ${esc(ex[L]||'')}</div>`).join('');
   if(CHEM_PAGE&&it.mc===1&&it.L)return subjectChoiceAnswer(it).outerHTML+(it.a||[]).map(s=>`<img src="${IMG(s)}" alt="${learningSchemeLabel(it)}">`).join('');
-  if(it.a&&it.a.length)return `<div class="row2" style="color:var(--muted)">${learningSchemeLabel(it,'参考答案（评分方案）')}</div>`+it.a.map(s=>`<img src="${IMG(s)}" alt="">`).join('');
+  if(it.a&&it.a.length)return `<div class="row2" style="color:var(--muted)">${learningSchemeLabel(it,'参考答案（评分方案）')}</div>`+it.a.map((s,i)=>`<img src="${IMG(it.partFixes?.[i]?.answer||s)}" alt="">`).join('');
   return '<div class="row2" style="color:var(--muted)">本题没有收录答案</div>';}
 function reviewPaint(){
   if(rvAt>=rvDeck.length){$('#rvNo').textContent='';$('#rvTag').textContent='';$('#rvPos').textContent='';$('#rvBar').style.width='100%';
@@ -3336,7 +3347,7 @@ function reviewPaint(){
   $('#rvNo').textContent='#'+pad(it.n);const sR=SYL[learningTopic(it)];
   $('#rvTag').textContent=`${subjectChapter(it.ch)} ${DATA.chapters[it.ch]?.cn||''}`+(learningTopic(it)?` · ${learningTopic(it)}${sR?' '+sR.en:''}`:'')+(it.d?` · ${dstar(it)}`:'');
   $('#rvPos').textContent=`${rvAt+1} / ${rvDeck.length}`;$('#rvBar').style.width=(rvAt/rvDeck.length*100)+'%';
-  $('#rvQ').innerHTML=it.i.map(s=>`<img src="${IMG(s)}" alt="">`).join('');$('#rvA').hidden=true;$('#rvA').innerHTML='';
+  $('#rvQ').innerHTML=(CHEM_PAGE?subjectMaterials(it,PLAN.imgBase):'')+it.i.map((s,i)=>`<img src="${IMG(it.partFixes?.[i]?.question||s)}" alt="">`).join('');$('#rvA').hidden=true;$('#rvA').innerHTML='';
   $('#rvF').innerHTML=`<button class="bigb primary" id="rvShow">显示答案</button>`;$('#rvShow').onclick=reviewReveal;$('.rvb').scrollTop=0;}
 function reviewReveal(){const it=rvDeck[rvAt];rvShown=true;
   $('#rvA').innerHTML=answerHtml(it);$('#rvA').hidden=false;
@@ -3360,7 +3371,7 @@ function wbToggle(id){const add=!wrong.has(id);markWrong(id,add);wbSave();revRen
 function openQ(id){const it=byId.get(id);if(!it)return;const d=$('#dlg');d.dataset.id=id;
   $('#dNo').textContent='#'+pad(it.n);$('#dTitle').textContent=it.o;const sN=SYL[learningTopic(it)];
   $('#dTag').textContent=`${subjectChapter(it.ch)} ${DATA.chapters[it.ch]?.cn||''} · ${setLabel(it.ys)}`+(learningTopic(it)?` · 考纲 ${learningTopic(it)}${sN?' '+sN.en:''}`:'')+(it.d?` · ${dstar(it)}`:'');
-  $('#dBody').innerHTML=it.i.map(s=>`<img src="${IMG(s)}" alt="">`).join('');
+  $('#dBody').innerHTML=(CHEM_PAGE?subjectMaterials(it,PLAN.imgBase):'')+it.i.map((s,i)=>`<img src="${IMG(it.partFixes?.[i]?.question||s)}" alt="">`).join('');
   const key=it.id.split(':')[1]+'#Q'+it.q;
   if((it.mc===1&&EXPL[key])||(it.a&&it.a.length)){$('#dExpl').hidden=false;$('#dExpl').innerHTML=answerHtml(it);}else $('#dExpl').hidden=true;
   $('#dMark').hidden=!SUBJECT_PAGE&&it.mc!==1;
@@ -3453,12 +3464,12 @@ async function buildPDF(list,opt,onProg){
   const label=it=>`#${pad(it.n)}　【${subjectChapter(it.ch)} ${DATA.chapters[it.ch]?.cn||''}】${setLabel(it.ys)}　${it.o}`;
   newPage();head(`错题集 · ${(profile&&profile.display)||''} · 共 ${list.length} 题 · ${new Date().toLocaleDateString('zh-CN')}`);y+=6;
   let done=0,total=list.length*(opt.answers?2:1);
-  for(const it of list){if(opt.oneEach&&placed>0)newPage();head(label(it));for(const s of it.i)place(imgToJPEG(await loadImg(s)));
+  for(const it of list){if(opt.oneEach&&placed>0)newPage();head(label(it));for(const c of it.context||[])place(imgToJPEG(await loadImg(c.src)));for(const [i,s] of it.i.entries())place(imgToJPEG(await loadImg(it.partFixes?.[i]?.question||s)));
     if(notes[it.id]&&notes[it.id].b!==FLAG)place(textToJPEG([{t:'📝 '+notes[it.id].b,c:'#1f4e79'}],TW),6);y+=10;onProg&&onProg(++done/total);}
   if(opt.answers){newPage();head('答案与解析');y+=6;
     for(const it of list){head(label(it));const key=it.id.split(':')[1]+'#Q'+it.q,ex=EXPL[key];
       if(it.mc===1&&ex){const lines=[{t:`答案：${it.L||'?'}   考点：${ex.point||''}`,b:true}];for(const L of ['A','B','C','D'])lines.push({t:`${L===it.L?'✓':'✗'} ${L}  ${ex[L]||''}`,c:L===it.L?'#1E7A34':'#A51C30'});place(textToJPEG(lines,TW),6);}
-      else if(it.a&&it.a.length){for(const s of it.a)place(imgToJPEG(await loadImg(s)),6);}
+      else if(it.a&&it.a.length){for(const [i,s] of it.a.entries())place(imgToJPEG(await loadImg(it.partFixes?.[i]?.answer||s)),6);}
       else place(textToJPEG([{t:'（本题无收录答案）',c:'#6e7681'}],TW),6);
       y+=8;onProg&&onProg(++done/total);}}
   return serialise(pages,imgs);}

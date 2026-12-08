@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
 <meta name="theme-color" content="#A51C30">
 <script>window.PLAN_SYNC={"url": "https://pijljjeypqnbypjzfewn.supabase.co", "key": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpamxqamV5cHFuYnlwanpmZXduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg0NTA2NzcsImV4cCI6MjEwNDAyNjY3N30.aEeOZHWf3sad4Xa_juNjHGQ4LeXX55aCUMql7ENvYk8", "table": "progress"};</script>
-<script src="config.js?v=20261208113422"></script>
+<script src="config.js?v=20261208124533"></script>
 <style>
 :root{--crimson:#A51C30;--crimson-d:#6F1220;--crimson-l:#C8455A;--bg:#f7f5f5;--card:#fff;--ink:#1e232a;--muted:#6e7681;--line:#e6e2e2;
   --hi:#fdf3f4;--green:#1E7A34;--green-l:#e6f4ea;--amber:#b7791f;--amber-l:#fff6e5;--sat:#f3e9eb;--radius:12px;
@@ -1360,8 +1360,13 @@ function hasPartAnswers(it){if(PLAN.chapterCodes||PLAN.learning?.subject==='CIE 
 function partAnswerText(it,i){const rows=PART_ANSWERS[it.id]?.[i];return rows?rows.map(([label,answer])=>`<section><b>${esc(label)}</b><p>${esc(answer)}</p></section>`).join(''):'';}
 function partAnswerHtml(it,i){
   if(!hasPartAnswers(it))return '';
-  const text=partAnswerText(it,i),src=it.ap?.length===it.i.length?it.ap[i]:null,size=PART_ANSWER_SIZES[src];
+  const text=partAnswerText(it,i),src=it.partFixes?.[i]?.answer||(it.ap?.length===it.i.length?it.ap[i]:null),size=PART_ANSWER_SIZES[src];
   if(!text&&!src)return '';
+  const fix=it.partFixes?.[i];
+  if(fix&&(fix.answer||fix.label||fix.marks!=null)){
+    const label=esc(subjectCorrectionLabel(fix,'answer',it.partLabels?.[i]));
+    return `<aside class="part-answer" data-part-answer="${i}" hidden><div class="part-answer-title">${label}</div><img src="${IMG(src)}" alt="${label}"></aside>`;
+  }
   if(it.original===true&&PLAN.learning?.subject==='CIE 9701'){
     return `<aside class="part-answer" data-part-answer="${i}" hidden><div class="part-answer-title">参考评分要点 · 本段小问</div>${text||`<img src="${IMG(src)}" alt="本段小问参考评分要点">`}</aside>`;
   }
@@ -1542,7 +1547,7 @@ function partAnswerHtml(it,i){
   addEventListener('resize',schedule);schedule();
 })();
 
-const BUILD='20261208113422';
+const BUILD='20261208124533';
 const SY=window.PLAN_SYNC||{};
 const MOCK=new URLSearchParams(location.search).get('mock');
 let PAPERS=[],SETCODES=[],SETYS={},byId=new Map(),Q2SET=new Map();
@@ -2505,6 +2510,7 @@ async function openInk(q,u,lecture=false){const it=byId.get(q);if(!it)return;sto
   const nt=RS&&RS.notes.find(x=>x.u===u&&x.q===q);if(nt){$('#iNote').hidden=false;$('#iNote').innerHTML=`<b>📝 学生笔记</b><div style="white-space:pre-wrap">${esc(nt.b)}</div>`;}
   const preview=strokes.concat(grade?.strokes||[]),nbR=k=>previewNoteRatio(preview,k);
   $('#iBody').innerHTML=(lecture?lScoreStrip(grade?.comment):(grade?.comment?`<div class="lecture-feedback"><b>小问得分与评语</b><div>${esc(grade.comment)}</div></div>`:''))+it.i.map((src,i)=>`<div style="position:relative;background:#fff;border:1px solid var(--line);margin-bottom:6px;line-height:0"><img src="${IMG(src)}" alt="" style="width:100%;display:block${inkPadDecl(it,i)}"><canvas data-i="${i}" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>`+(preview.some(s=>s.i===100+i)?`<div style="position:relative;margin:-6px 0 6px;line-height:0;border:1px solid var(--line);border-top:1px dashed #d9d0b3"><div style="width:100%;padding-bottom:${(nbR(i)*100).toFixed(1)}%;background:#fffdf5;background-image:repeating-linear-gradient(transparent 0 27px,#e6dfc6 27px 28px)"></div><canvas data-i="${100+i}" style="position:absolute;inset:0;width:100%;height:100%"></canvas><span style="position:absolute;left:8px;top:4px;font-size:11px;color:#a89f80;line-height:1.2">📝 笔记区</span></div>`:'')).join('')+(strokes.length?'':'<div class="sub" style="padding:6px">这题没有手写内容</div>');
+  if(it.partFixes)correctSubjectCanvases($('#iBody'),it,PLAN.imgBase);
   inkPreviewStop=watchInkPreview($('#iBody'),()=>preview,valid);}
 document.addEventListener('change',e=>{if(e.target.id==='rsSel'){rsSet=e.target.value;RS=null;render();}});
 
@@ -2602,11 +2608,11 @@ document.addEventListener('click',async e=>{
 function openQ(id,who){const it=byId.get(id);if(!it)return;
   $('#dNo').textContent='#'+pad(it.n);$('#dTitle').textContent=it.o;const s=SYL[learningTopic(it)];
   $('#dTag').textContent=`${subjectChapter(it.ch)} · ${learningTopic(it)||''}${s?' '+s.en:''}`;$('#dWho').textContent=who?'错了：'+who:'';
-  $('#dBody').innerHTML=it.i.map(x=>`<img src="${IMG(x)}" alt="">`).join('');
+  $('#dBody').innerHTML=(CHEM_PAGE?subjectMaterials(it,PLAN.imgBase):'')+it.i.map((x,i)=>`<img src="${IMG(it.partFixes?.[i]?.question||x)}" alt="">`).join('');
   const key=it.id.split(':')[1]+'#Q'+it.q,ex=EXPL[key];
   if(it.mc===1&&ex){$('#dExpl').hidden=false;$('#dExpl').innerHTML=`<div><b>答案：${it.L||'?'}</b> · ${esc(ex.point||'')}</div>`+['A','B','C','D'].map(L=>`<div><span class="${L===it.L?'okc':'badc'}">${L===it.L?'✓':'✗'} ${L}</span> ${esc(ex[L]||'')}</div>`).join('');}
   else if(CHEM_PAGE&&it.mc===1&&it.L){$('#dExpl').hidden=false;$('#dExpl').innerHTML=lMcHtml(it)+(it.a||[]).map(x=>`<img style="width:100%" src="${IMG(x)}" alt="${learningSchemeLabel(it)}">`).join('');}
-  else if(it.a&&it.a.length){$('#dExpl').hidden=false;$('#dExpl').innerHTML=it.a.map(x=>`<img style="width:100%" src="${IMG(x)}" alt="">`).join('');}
+  else if(it.a&&it.a.length){$('#dExpl').hidden=false;$('#dExpl').innerHTML=it.a.map((x,i)=>`<img style="width:100%" src="${IMG(it.partFixes?.[i]?.answer||x)}" alt="">`).join('');}
   else $('#dExpl').hidden=true;
   $('#dlgQ').showModal();}
 $('#dClose').onclick=()=>$('#dlgQ').close();
@@ -2663,7 +2669,9 @@ function lBoard(reset){const q=L.q,it=byId.get(q);if(!it)return;if(G.cur)G.cur=n
   else if(mc)h=it.i.map(strip).join('')+(show?lMcHtml(it)+(it.a||[]).map((x,k)=>msImg(x,400+k)).join(''):'');
   else h=it.i.map((src,i)=>strip(src,i)+(show&&hasPartAnswers(it)&&partAnswerText(it,i)?`<aside class="part-answer"><div class="part-answer-title">标准答案 · 本段小问评分要点</div>${partAnswerText(it,i)}</aside>`:ap&&show&&ap[i]?msImg(ap[i],300+i):'')).join('')+
     (show&&(!ap||(SUBJECT_PAGE&&ap.some(src=>!src)))?((it.a&&it.a.length)?`<div class="lmsh">${learningSchemeLabel(it)}</div>`+it.a.map((x,k)=>msImg(x,400+k)).join(''):'<div class="gans"><div class="sub">本题没有收录评分方案</div></div>'):'');
-  $('#lInner').innerHTML=h+'<div style="height:20vh"></div>';
+  $('#lInner').innerHTML=(it.context||it.sourcePages?subjectMaterials(it,PLAN.imgBase):'')+h+'<div style="height:20vh"></div>';
+  if(it.partFixes)correctSubjectCanvases($('#lInner'),it,PLAN.imgBase);
+  if(it.context?.length)addSubjectPartMaterials($('#lInner'),it,PLAN.imgBase);
   $('#lInner').querySelectorAll('.gstrip canvas:not(.inkwet)').forEach(cv=>{gBind(cv);const bg=cv.previousElementSibling;if(bg.complete&&bg.naturalWidth)gFit(cv);else bg.onload=()=>gFit(cv);});
   
   if(reset)LV.resetView();else{LV.clampView();LV.applyView();}
@@ -2749,6 +2757,7 @@ function lGrid(){L.gridStop?.();L.gridStop=null;const {us,A,gr}=lStudents();cons
     return `<div class="lcard ${pin?'pin':''}" data-u="${u}" data-q="${q}"><div class="lh"><span class="drag" title="按住拖动排序">⠿</span><b>${esc(S[u].n)}</b>${g?`<span class="gtag" title="已批改：显示原答案 + 老师红笔">${g.sc!=null?`已批 ${g.sc}/${g.tt||'?'}`:pending?'待核对':'已批注'}</span>`:'<span class="gtag" style="background:#f3f4f6;color:#6b7280" title="显示学生原卷">'+(row?.loadError?'批改待同步':row?.submitted===false?'未提交 · 原卷':'未批 · 原卷')+'</span>'}<button data-lgrade="${u}" title="批改这一题">批</button><button data-lpin="${u}" aria-pressed="${pin}" title="置顶">${pin?'⭐':'☆'}</button><button data-lshow="${u}" title="放到左边，在上面讲">讲</button><button data-lbig="${u}" title="放大看">⤢</button></div>
       ${lScoreStrip(g?.comment)}${row?.loadError?'<div class="lecture-sync-error">批改暂未同步</div>':''}
       <div class="lb">${preview.length?it.i.map((src,i)=>`<div class="ls" data-i="${i}"><img src="${IMG(src)}" alt=""${inkPadCss(it,i)}><canvas data-i="${i}"></canvas></div>`+(preview.some(s=>s.i===100+i)?`<div class="preview-note-title">学生笔记区</div><div class="ls" data-i="${100+i}"><div class="preview-note" style="padding-bottom:${(previewNoteRatio(preview,i)*100).toFixed(1)}%"></div><canvas data-i="${100+i}"></canvas></div>`:'')).join(''):'<div class="lempty">没有手写内容</div>'}</div></div>`;}).join(''):(it.mc===1?'<div class="lempty">还没有人在这题上写批注</div>':'<div class="lempty">这道题还没有人提交手写答案</div>'));
+  if(it.partFixes)correctSubjectCanvases($('#lGrid'),it,PLAN.imgBase);
   const snapshots=new Map(us.map(u=>[u,(A[u]||[]).filter(s=>!s.f&&(L.showAnn||!s.a)).concat(gr[u]?.strokes||[])]));
   L.gridStop=watchInkPreview($('#lGrid'),cv=>snapshots.get(cv.closest('.lcard').dataset.u)||[],()=>L.on&&L.right&&L.q===q&&L.gridEpoch===epoch);}
 
@@ -2906,7 +2915,7 @@ function pkNav(){const P=PLAN.papers[PKR.paper];$('#pkNav').innerHTML=`<div clas
 function pkBody(){const P=PLAN.papers[PKR.paper],sets=learningVisibleSets(P).filter(s=>s.ch===PKR.ch);
   $('#pkBody').innerHTML=learningPhaseTabs()+sets.map(s=>{const its=pkDiff(setItems(s.id)),n=its.filter(i=>PKR.sel.has(i.id)).length;if(!its.length)return '';
     return `<div class="card" style="padding:10px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><b>${subjectSetLabel(s)}</b><span class="sub">${s.mc?'选择题':'结构题'} · ${its.length} 题${n?` · 已选 ${n}`:''}</span><span class="grow"></span><button class="sm" data-pkall="${s.id}">${n>=its.length?'全部取消':'全选本套'}</button></div>
-      <div class="pkgrid">${its.map(it=>`<div class="pkq ${PKR.sel.has(it.id)?'on':''}" data-pkq="${it.id}"><img loading="lazy" src="${IMG(it.i[0])}" alt=""><div class="pkt"><b>#${pad(it.n)}</b> <span class="sub">${esc(it.o)}${learningMarks(it)?` · ${learningMarks(it)} 分`:''}${learningTopic(it)?` · ${learningTopic(it)}`:''}${it.d?` · ${dstar(it)}`:''}</span></div><span class="pkck">${PKR.sel.has(it.id)?'✓':''}</span></div>`).join('')}</div></div>`;}).join('')+(sets.length?'':'<div class="empty">当前分类暂未选入适题</div>');}
+      <div class="pkgrid">${its.map(it=>`<div class="pkq ${PKR.sel.has(it.id)?'on':''}" data-pkq="${it.id}"><img loading="lazy" src="${IMG(it.partFixes?.[0]?.question||it.i[0])}" alt=""><div class="pkt"><b>#${pad(it.n)}</b> <span class="sub">${esc(it.o)}${learningMarks(it)?` · ${learningMarks(it)} 分`:''}${learningTopic(it)?` · ${learningTopic(it)}`:''}${it.d?` · ${dstar(it)}`:''}</span></div><span class="pkck">${PKR.sel.has(it.id)?'✓':''}</span></div>`).join('')}</div></div>`;}).join('')+(sets.length?'':'<div class="empty">当前分类暂未选入适题</div>');}
 function pkSide(){const sel=[...PKR.sel.keys()].map(q=>byId.get(q)).filter(Boolean),mc=sel.filter(i=>i.mc===1).length,st=sel.length-mc;const us=vis();
   $('#pkCount').textContent=`已选 ${sel.length} 题${mc?` · 选择 ${mc}`:''}${st?` · 大题 ${st}`:''}`;
   $('#pkSel').innerHTML=sel.length?sel.map(it=>`<div class="pksel"><span class="sub">#${pad(it.n)} ${esc(it.o)}${it.mc===1?'':' · 大题'}${it.d?` · ${dstar(it)}`:''}</span><button class="sm" data-pkrm="${it.id}" title="移除">×</button></div>`).join(''):'<div class="sub">还没选题：左边选章节，点题目卡片勾选</div>';
@@ -2981,12 +2990,14 @@ async function gLoad(){const q=G.q,u=G.u,k=gk(u,q),it=byId.get(q);if(!it)return;
   if(gr.total==null)gr.total=learningMarks(it)||(self?+self.split('/')[1]:null);
   const nbR=k=>previewNoteRatio(strokes,k);
   const submitted=!!(selfA&&selfA.s);
-  $('#gInner').innerHTML=`${submitted?`<div class="sub" style="margin-bottom:6px">学生保存于 ${selfA&&selfA.t?ago(selfA.t*1000):'—'}；保存后原答案已锁定，之后写的算批注层</div>`:'<div class="sub" style="margin-bottom:6px;color:var(--amber)">⚠ 这题学生还没点「保存」，看到的是草稿（学生可能还在写）</div>'}${strokes.filter(s=>!s.a&&!s.f).length?'':'<div class="sub" style="margin-bottom:6px">这题学生没有手写内容</div>'}`+
+  $('#gInner').innerHTML=(CHEM_PAGE?subjectMaterials(it,PLAN.imgBase):'')+`${submitted?`<div class="sub" style="margin-bottom:6px">学生保存于 ${selfA&&selfA.t?ago(selfA.t*1000):'—'}；保存后原答案已锁定，之后写的算批注层</div>`:'<div class="sub" style="margin-bottom:6px;color:var(--amber)">⚠ 这题学生还没点「保存」，看到的是草稿（学生可能还在写）</div>'}${strokes.filter(s=>!s.a&&!s.f).length?'':'<div class="sub" style="margin-bottom:6px">这题学生没有手写内容</div>'}`+
     it.i.map((src,i)=>`<div class="gstrip" data-i="${i}"><img src="${IMG(src)}" alt=""${inkPadCss(it,i)}><canvas data-i="${i}"></canvas></div>`+(strokes.some(s=>s.i===100+i)?`<div class="gstrip nb" data-i="${100+i}"><div class="nbg" style="padding-bottom:${(nbR(i)*100).toFixed(1)}%"></div><canvas data-i="${100+i}"></canvas><span class="nbl">📝 学生笔记区</span></div>`:'')).join('')+
     `<div class="gpanel"><div class="row"><b>打分</b><div class="stepper"><button id="gMinus">−</button><b id="gVal">${gr.score==null?'—':gr.score} / ${gr.total||'?'}</b><button id="gPlus">＋</button></div>${gr.total?'':'<input type="number" id="gTot" placeholder="满分" min="1" max="30" style="width:76px">'}<button id="gFull">全对 ✓</button><button id="gZero">0 分</button><span class="sub">${self?`学生自评 ${self}`:'学生没有自评'}${gr.teacher&&!gr._new?` · 上次 ${esc(subjectTeacherName(gr.teacher))} 批过`:''}</span></div>
       <div class="row" style="margin-top:8px;align-items:flex-start"><b style="padding-top:8px">评语</b><textarea id="gCom" placeholder="写给学生的话（可选）；也可以直接用笔写在题上">${esc(gr.comment||'')}</textarea></div>
       <div class="sub" style="margin-top:6px">题上的红笔、分数、评语都自动保存，这一题的反馈学生马上能看到（自评不会被覆盖，两者并列显示）。批完点「下一题 →」。</div></div>
     <div class="gans" id="gAnsBox" ${G.showAns?'':'hidden'}><b>${learningSchemeLabel(it)}</b>${(it.a&&it.a.length)?it.a.map((x,k)=>`<div class="gstrip" data-i="${200+k}" style="margin-top:6px"><img src="${IMG(x)}" alt=""><canvas data-i="${200+k}"></canvas></div>`).join(''):'<div class="sub">本题没有收录答案</div>'}<div class="sub" style="margin-top:4px">学生在评分方案上写的批注（打开「学生批注」可见）也在这里；老师也可以直接在上面写</div></div><div style="height:30vh"></div>`;
+  if(it.partFixes)correctSubjectCanvases($('#gInner'),it,PLAN.imgBase);
+  if(it.context?.length)addSubjectPartMaterials($('#gInner'),it,PLAN.imgBase);
   $('#gInner').querySelectorAll('.gstrip canvas:not(.inkwet)').forEach(cv=>{gBind(cv);const bg=cv.previousElementSibling;if(bg.tagName!=='IMG'||(bg.complete&&bg.naturalWidth))gFit(cv);else bg.onload=()=>gFit(cv);});
   
   const setScore=v=>{const T=gr.total||+($('#gTot')&&$('#gTot').value)||null;if(!T)return gTip('先填满分');gr.total=T;gr.score=v==null?null:Math.max(0,Math.min(T,v));$('#gVal').textContent=`${gr.score==null?'—':gr.score} / ${T}`;gMark();};
