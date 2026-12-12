@@ -639,7 +639,7 @@ function partAnswerHtml(it,i){
   addEventListener('resize',schedule);schedule();
 })();
 
-const BUILD='20261212175653';
+const BUILD='20261212193312';
 const SY=window.PLAN_SYNC||{};
 const MOCK=new URLSearchParams(location.search).get('mock');
 const $=s=>document.querySelector(s);
@@ -1123,7 +1123,25 @@ function renderSetTabs(){const bar=$('#setTabs'),wb=$('#wSetTabs');if(!bar)retur
   bar.hidden=!L.length;bar.innerHTML=L.length?`<div class="stab home ${!doSet?'on':''}" data-stabhome="1" title="回到全部套题（标签都保留）">☰ 全部</div>`+L.map(tab).join(''):'';
   const wOn=$('#writer').classList.contains('on');wb.hidden=!wOn||L.length<2;wb.innerHTML=wb.hidden?'':L.map(tab).join('');$('#writer').classList.toggle('hastabs',!wb.hidden);
   window.physicsLayoutRefresh();
-  for(const b of [bar,wb]){const on=b.querySelector('.stab.on:not(.home)');if(on&&(on.offsetLeft<b.scrollLeft||on.offsetLeft+on.offsetWidth>b.scrollLeft+b.clientWidth))b.scrollLeft=Math.max(0,on.offsetLeft-60);}}
+  revealActiveTab(bar);revealActiveTab(wb);}
+function revealActiveTab(bar){
+  const tab=bar.querySelector('.stab.on:not(.home)');
+  if(!tab||!bar.clientWidth)return;
+  const viewport=bar.getBoundingClientRect(),item=tab.getBoundingClientRect();
+  // Both rectangles are in viewport coordinates. Never scroll the page or the paper.
+  if(item.right>viewport.right)bar.scrollLeft+=Math.ceil(item.right-viewport.right);
+  else if(item.left<viewport.left)bar.scrollLeft-=Math.ceil(viewport.left-item.left);
+}
+if(typeof ResizeObserver!=='undefined'){
+  const widths=new WeakMap(),tabResize=new ResizeObserver(entries=>{
+    for(const {target,contentRect} of entries){
+      if(widths.get(target)===contentRect.width)continue;
+      widths.set(target,contentRect.width);
+      if(contentRect.width)revealActiveTab(target);
+    }
+  });
+  for(const bar of [$('#setTabs'),$('#wSetTabs')])if(bar)tabResize.observe(bar);
+}
 document.addEventListener('click',e=>{const x=e.target.closest('[data-stabx]');if(x){e.stopPropagation();stabClose(x.dataset.stabx);return;}
   const h=e.target.closest('[data-stabhome]');if(h){stabRemember();if($('#writer').classList.contains('on'))closeWriter();doSet=null;renderPlan();scrollTo(0,0);return;}
   const t=e.target.closest('[data-stab]');if(t)stabGo(t.dataset.stab);});

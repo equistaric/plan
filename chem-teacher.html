@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
 <meta name="theme-color" content="#A51C30">
 <script>window.PLAN_SYNC={"url": "https://pijljjeypqnbypjzfewn.supabase.co", "key": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpamxqamV5cHFuYnlwanpmZXduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg0NTA2NzcsImV4cCI6MjEwNDAyNjY3N30.aEeOZHWf3sad4Xa_juNjHGQ4LeXX55aCUMql7ENvYk8", "table": "progress"};</script>
-<script src="config.js?v=20261212175653"></script>
+<script src="config.js?v=20261212193312"></script>
 <style>
 :root{--crimson:#A51C30;--crimson-d:#6F1220;--crimson-l:#C8455A;--bg:#f7f5f5;--card:#fff;--ink:#1e232a;--muted:#6e7681;--line:#e6e2e2;
   --hi:#fdf3f4;--green:#1E7A34;--green-l:#e6f4ea;--amber:#b7791f;--amber-l:#fff6e5;--sat:#f3e9eb;--radius:12px;
@@ -16,7 +16,7 @@
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",Segoe UI,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
 [hidden]{display:none!important}
-header{background:var(--card);border-bottom:1px solid var(--line);box-shadow:var(--shadow);position:sticky;top:0;z-index:30;padding-top:env(safe-area-inset-top)}
+header{background:var(--card);border-bottom:1px solid var(--line);box-shadow:var(--shadow);position:sticky;top:0;z-index:30;padding-top:var(--controls-top)}
 .hbar{height:3px;background:linear-gradient(90deg,var(--crimson),var(--crimson-d))}
 .hin{padding:9px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .hin img{width:32px;height:32px;object-fit:contain}
@@ -251,6 +251,15 @@ dialog::backdrop{background:rgba(20,10,12,.62)}
   --shadow:0 2px 3px rgba(34,31,25,.015),0 6px 24px rgba(34,31,25,.025);
   --surface-soft:#fafaf7; --focus:0 0 0 4px rgba(148,44,64,.1);
   color-scheme:light;
+  --system-top:env(safe-area-inset-top, 0px);
+  --controls-top:var(--system-top);
+}
+/* Older Home Screen installs may still draw the status bar over the page.
+   Keep its fading edge on solid colour, without adding space at zero inset. */
+@media (display-mode: standalone) {
+  @supports (-webkit-touch-callout: none) {
+    :root {--controls-top:calc(var(--system-top) + min(24px, var(--system-top)))}
+  }
 }
 body {font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",sans-serif;letter-spacing:.01em;line-height:1.6}
 ::selection {background:#ead5db;color:#702033}
@@ -366,6 +375,7 @@ h2 {color:var(--ink);font-weight:650;font-size:17px}
 .stabs {background:var(--bg);padding-left:max(12px,calc((100% - 1120px)/2));gap:5px;border-color:var(--line)}
 .stab {background:var(--surface-soft);font-size:12px;border-radius:9px 9px 0 0;line-height:1.4}
 .stab.on {background:var(--card);border-top-color:var(--crimson)}
+#setTabs .stab .x {display:block;width:30px;min-width:30px;height:24px;margin-block:-4px}
 .wstabs {padding-left:10px}
 .setbar {padding:6px 12px;box-shadow:none;border-top:1px solid var(--line);border-radius:10px 10px 0 0}
 .setbar button {padding:5px 10px;line-height:20px}
@@ -440,7 +450,7 @@ h2 {color:var(--ink);font-weight:650;font-size:17px}
 .board li {padding:13px 0;font-size:13px}
 .board .xp {font-size:11px}
 dialog {border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 100px rgba(28,24,28,.2)}
-dialog::backdrop {background:rgba(35,29,32,.42);backdrop-filter:blur(5px)}
+dialog::backdrop {background:rgba(35,29,32,.42)}
 .dh {padding:15px 18px;background:var(--surface-soft)}
 .db,.dbody {padding:18px}
 .teacher-app .db {padding:0}
@@ -810,12 +820,12 @@ body:has(.writer.on,.grader.on,.lecture.on) {overscroll-behavior:none}
 /* Notebook workspace: the supplied Goodnotes layout with Harvard crimson
    document/tool bars. Native controls and their event delegation are retained. */
 .ink-workspace {--ink-bar:#a51c30;--ink-doc:#741526;--ink-blue:#397fb1;--ink-active:#1e232a;background:#f0f1f3;color-scheme:light}
-.ink-workspace .ink-document-bar {display:flex;align-items:center;gap:6px;flex:none;min-width:0;min-height:32px;padding:0 8px;padding-top:env(safe-area-inset-top);background:var(--ink-doc);color:#f8e9ec}
+.ink-workspace .ink-document-bar {display:flex;align-items:center;gap:6px;flex:none;min-width:0;min-height:32px;padding:0 8px;padding-top:var(--controls-top);background:var(--ink-doc);color:#f8e9ec}
 .ink-document-bar>button {display:flex;align-items:center;justify-content:center;width:34px;height:30px;min-height:30px!important;flex:none;padding:2px!important;background:none;border:0;border-radius:6px;color:#f8e9ec;box-shadow:none}
 .ink-document-bar .ink-document-title {display:block;min-width:0;max-width:none!important;flex:1;font-size:12px!important;line-height:30px;color:#f5e7eb!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
 .ink-document-bar:has(#wSetTabs:not([hidden])) .ink-document-title {display:none}
 .student-app .ink-document-bar #wSetTabs {flex:1;min-width:0;align-self:stretch;align-items:stretch;background:none;border:0;padding:0;gap:2px}
-.student-app .ink-document-bar #wSetTabs .stab {display:flex;align-items:center;max-width:260px;font-size:11px;line-height:20px;padding:3px 9px;border:0;border-radius:7px 7px 0 0;background:none;color:#cda7ae;margin:0}
+.student-app .ink-document-bar #wSetTabs .stab {display:flex;align-items:center;max-width:min(260px,100%);font-size:11px;line-height:20px;padding:3px 9px;border:0;border-radius:7px 7px 0 0;background:none;color:#f8e9ec;margin:0}
 .student-app .ink-document-bar #wSetTabs .stab.on {background:var(--ink-bar);color:#fff;padding-bottom:3px}
 .ink-document-bar .stab .x {color:inherit}
 .ink-document-bar .modetag {font-size:10px;background:rgba(255,255,255,.14);color:#fff;border:0}
@@ -833,7 +843,7 @@ body:has(.writer.on,.grader.on,.lecture.on) {overscroll-behavior:none}
 .ink-undo {display:flex;align-items:center;position:static;flex:none;gap:2px;padding-right:8px;margin-right:2px;border-right:1px solid #ffffff40}
 .ink-tools .ink-undo .tb {display:flex;align-items:center;justify-content:center;width:40px;min-width:40px;height:42px;padding:6px;border:0;background:none;box-shadow:none;border-radius:8px;color:#f9e8ec}
 .ink-undo .ink-icon {width:24px;height:24px}
-.ink-options {position:absolute;top:calc(100% + 20px);left:max(8px,calc(50% - 260px));right:10px;max-width:520px;z-index:4;padding:3px 7px;background:rgba(250,250,251,.98);border:1px solid #dedfe3;border-radius:14px;box-shadow:0 3px 8px rgba(30,35,40,.11);color:#222b32;min-height:42px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;touch-action:pan-x}
+.ink-options {position:absolute;top:calc(100% + 20px);left:max(8px,calc(50% - 260px));right:10px;max-width:520px;z-index:4;padding:3px 7px;background:#fafafb;border:1px solid #dedfe3;border-radius:14px;box-shadow:0 3px 8px rgba(30,35,40,.11);color:#222b32;min-height:42px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;touch-action:pan-x}
 .ink-options::-webkit-scrollbar {display:none}
 .ink-options .penopt,.ink-options .gpen,.ink-options .eraopt,.ink-options .gera {display:flex;align-items:center;gap:6px;min-height:34px;flex-wrap:nowrap;width:max-content;margin:auto}
 .ink-options .ink-colors,.ink-options .swq {display:inline-flex;align-items:center;gap:7px;flex:none}
@@ -1752,7 +1762,7 @@ function partAnswerHtml(it,i){
   addEventListener('resize',schedule);schedule();
 })();
 
-const BUILD='20261212175653';
+const BUILD='20261212193312';
 const SY=window.PLAN_SYNC||{};
 const MOCK=new URLSearchParams(location.search).get('mock');
 let PAPERS=[],SETCODES=[],SETYS={},byId=new Map(),Q2SET=new Map();
