@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Equistar 学习空间">
 <meta name="theme-color" content="#A51C30">
 <script>window.PLAN_SYNC={"url": "https://pijljjeypqnbypjzfewn.supabase.co", "key": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpamxqamV5cHFuYnlwanpmZXduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg0NTA2NzcsImV4cCI6MjEwNDAyNjY3N30.aEeOZHWf3sad4Xa_juNjHGQ4LeXX55aCUMql7ENvYk8", "table": "progress"};</script>
-<script src="config.js?v=20261212221601"></script>
+<script src="config.js?v=20261212223012"></script>
 <style>
 :root{--crimson:#A51C30;--crimson-d:#6F1220;--crimson-l:#C8455A;--bg:#f7f5f5;--card:#fff;
   --ink:#1e232a;--muted:#6e7681;--line:#e6e2e2;--hi:#fdf3f4;--green:#1E7A34;--green-l:#e6f4ea;
@@ -1360,6 +1360,13 @@ const studentPortal = (() => {
     const value=legacy||sessionStorage.getItem(choiceKey)||localStorage.getItem(choiceKey);
     return known(value)?value:'physics';
   }
+  // Consume only on the destination, once. A normal reload keeps the current tab.
+  const landingKey='esic.student.openHome';
+  function takeHomeLanding(key){
+    const target=sessionStorage.getItem(landingKey);
+    if(target)sessionStorage.removeItem(landingKey);
+    return target===key||legacy===key;
+  }
   const previewKey='esic.student.teacherPreviewFrom';
   function endPreview(){sessionStorage.removeItem(previewKey);}
   // A teacher can practise across courses, but only their original dashboard can grade.
@@ -1599,6 +1606,10 @@ const studentPortal = (() => {
         if(session?.role==='teacher'&&!session.studyFrom)sessionStorage.setItem(previewKey,SUBJECT_KEY);
         if(session?.role==='teacher')sessionStorage.setItem(choiceKey,next);
         else select(next);
+        sessionStorage.setItem(landingKey,next);
+        // WebKit can restore the outgoing scroll offset before the incoming pageshow.
+        // Save the reading position above, then move only the outgoing document.
+        window.scrollTo(0,0);
         location.reload();
       }catch(e){picker.disabled=false;toast(errMsg(e));}
     }
@@ -1647,7 +1658,7 @@ const studentPortal = (() => {
     }
     $('#studyReturn').hidden=true;
   }
-  return {current,select,bind,login,logoutOthers,start,renewable,endPreview,isStudy,leaveStudy};
+  return {current,select,takeHomeLanding,bind,login,logoutOthers,start,renewable,endPreview,isStudy,leaveStudy};
 })();
 </script>
 </head>
@@ -2426,7 +2437,7 @@ function partAnswerHtml(it,i){
   addEventListener('resize',schedule);schedule();
 })();
 
-const BUILD='20261212221601';
+const BUILD='20261212223012';
 const SY=window.PLAN_SYNC||{};
 const MOCK=new URLSearchParams(location.search).get('mock');
 const $=s=>document.querySelector(s);
@@ -2635,7 +2646,7 @@ $('#loginForm').addEventListener('submit',async e=>{e.preventDefault();if(e.curr
     if(!j.ok){$('#loginErr').textContent=j.error||'登录失败';return;}
     studentPortal.endPreview();
     session={token:j.token,username:j.username,display:j.display,role:j.role,plan_type:j.plan_type,curr:j.curr||'cie'};
-    localStorage.setItem(SKEY,JSON.stringify(session));$('#inPass').value='';await boot();}
+    localStorage.setItem(SKEY,JSON.stringify(session));$('#inPass').value='';view='home';await boot();}
   catch(e){$('#loginErr').textContent=errMsg(e);}
   finally{$('#studentSubject').disabled=false;$('#btnLogin').disabled=!!$('#loginForm').dataset.backendPending;}});
 async function logout(expired){const s=session;flushInk();STABS.list=[];session=null;if(!s?.studyFrom)localStorage.removeItem(SKEY);resetInkState();
@@ -2660,7 +2671,16 @@ async function boot(){
     flush();}
   catch(e){setSync('fail',errMsg(e));}
 }
-let view=localStorage.getItem('ial27w.view')||'home';if(!VIEWS[view])view='home';
+const enteringSubject=studentPortal.takeHomeLanding(SUBJECT_KEY);
+if(enteringSubject){
+  const previous=history.scrollRestoration;
+  history.scrollRestoration='manual';
+  window.addEventListener('pageshow',()=>requestAnimationFrame(()=>{
+    if(view==='home')window.scrollTo(0,0);
+    history.scrollRestoration=previous;
+  }),{once:true});
+}
+let view=enteringSubject?'home':localStorage.getItem('ial27w.view')||'home';if(!VIEWS[view])view='home';
 function switchView(v){studyHints.close();if(v!==view)stopRestore();view=v;localStorage.setItem('ial27w.view',v);
   [...$('#mainnav').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
   for(const [k,s] of Object.entries(VIEWS))$(s).hidden=k!==v;
@@ -2820,6 +2840,110 @@ function academyWeek(st,sk,lv,base,next){
  ${st.acc!=null?'选择题正确率 '+st.acc+'%':''}</div></div>`;
 }
 
+// Use the same illustration as the static file even when Safari cannot load it.
+// No canvas is allocated on the normal path. The failure path runs once per page.
+let coverChecked=false;
+function ensureCoverArt(){
+ if(coverChecked)return;
+ coverChecked=true;
+ const probe=new Image();
+ probe.onerror=()=>{
+  // Original artwork. Everything is drawn locally; no network calls or imported artwork.
+function rng(seed){return ()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)}
+function scene(subject,e=document.querySelector('#sky')){
+ if(!e)return;
+ const ctx=e.getContext('2d'),rand=rng(225),pi=Math.PI,full=2*pi;
+ ctx.scale(2,2);
+ const line=(x,y,a,b,c,w=1)=>{ctx.beginPath();ctx.strokeStyle=c;ctx.lineWidth=w;ctx.moveTo(x,y);ctx.lineTo(a,b);ctx.stroke()};
+ const dot=(x,y,r,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,full);ctx.fill()};
+ function ellipse(x,y,a,b,t,c,w=1,l=0,h=full){ctx.beginPath();ctx.strokeStyle=c;ctx.lineWidth=w;ctx.ellipse(x,y,a,b,t,l,h);ctx.stroke()}
+ function star(x,y,r,col){ctx.fillStyle=col;ctx.beginPath();for(let k=0;k<8;k++){let a=k*pi/4,p=k%2?.21*r:r;ctx.lineTo(x+p*Math.cos(a),y+p*Math.sin(a))}ctx.fill()}
+
+ const x=318,y=157,r=103,cream='#ffe5b8',ink='#77162d',glow='#ffe7b979';
+ for(let i=0;i<510;i++){dot(620*rand(),320*rand(),.17+rand()**4*1.05,'#ffeac693')}
+ for(let [a,b,z] of [[104,106,10],[512,256,10],[414,31,6],[122,233,5],[552,77,7],[191,52,4],[63,175,4],[456,196,5]])star(a,b,z,cream)
+ for(let j of [137,141,192,236])ellipse(x,y,j,j,0,glow,.6);
+ for(let j=0;j<360;j++){let a=full*j/360,dx=Math.cos(a),dy=Math.sin(a),s=j%10?3:10;line(x+141*dx,y+141*dy,x+(141+s)*dx,y+(141+s)*dy,glow,.7)}
+ line(150,-24,503,340,glow,.6);line(409,-20,229,330,glow,.6);
+ if(subject==="physics"){
+ ellipse(x,y,264,78,-.29,glow,.8); ellipse(x,y,227,54,-.53,cream,.75);
+ function bands(start,end){for(let i=0;i<42;i++)ellipse(x,y,173+i*1.27,34+i*.26,-.34,i%9===0?ink:i%4?'#ebba89':cream,i%3?.48:1.1,start,end)}
+ bands(Math.PI,full);
+ dot(x,y,r,ink);
+ ctx.save();ctx.translate(x,y);ctx.rotate(-.34);ctx.beginPath();ctx.arc(0,0,r,0,full);ctx.clip();
+ // Fine latitudes and a stippled terminator, like ink on paper.
+ for(let j=-r;j<r;j+=1.75){
+   const d=Math.sqrt(r*r-j*j);
+   for(let i=-d;i<d;i+=2){
+    const f=a=> j+10*(1-(a*a+j*j)/(r*r))+Math.sin(j*.24+a*.08)*.7;
+    let light=.58-.44*i/r-.37*j/r+.15*Math.sin(j*.39)+.07*Math.cos(j*.91)+.13*(rand()-.5);
+    if(light>.16||rand()<.34)line(i,f(i),i+2.1,f(i+2),cream,Math.max(.19,light*1.52));
+   }
+ }
+ for(let n=0;n<5000;n++){let a=rand()*full,d=Math.sqrt(rand())*r;dot(Math.cos(a)*d,Math.sin(a)*d,.16+rand()*.46,rand()>.57?cream:ink)}
+ ctx.restore();ellipse(x,y,r,r,0,cream,1.15);bands(0,pi);
+ ellipse(x,y,173,34,-.34,cream,1.8,0,pi);dot(155,97,14,cream);dot(161,94,12,'#9f293c');dot(476,226,6,cream);ellipse(476,226,10,10,0,glow);
+ ctx.fillStyle=cream;ctx.font='italic 15px Georgia';ctx.fillText('hν',166,74);ctx.fillText('λ',489,243);
+ }else if(subject==='math9709'){
+ // Ellipses in a rotating coordinate frame.
+ for(let i=0;i<96;i++){
+  let t=i*full/96;
+  ellipse(x+51*Math.cos(t),y+51*Math.sin(t),113,55,t*1.5-.4,i%4?'#ffddb097':cream,i%4?.78:1.2)
+ }
+ for(let j of [23,25,124])ellipse(x,y,j,j,0,cream,.85)
+ for(let a of [0,pi/3,2*pi/3]){let dx=178*Math.cos(a),dy=178*Math.sin(a);line(x-dx,y-dy,x+dx,y+dy,cream,.7);dot(x+dx,y+dy,3,cream);dot(x-dx,y-dy,3,cream)}
+ star(x,y,18,cream)
+ }else if(subject==='fm9231'){
+ // Project a trefoil in depth order.
+ let rings=[];
+ for(let i=0;i<300;i++){
+ const t=i*full/300,px=x+54*(Math.sin(t)+2*Math.sin(2*t)),py=y+40*(Math.cos(t)-2*Math.cos(2*t));
+ rings.push([Math.sin(t*3),px,py,t])
+ }
+ rings.sort(([a],[b])=>a-b);
+ for(let [z,a,b,t] of rings){
+  let r=21+z*6;dot(a,b,r,ink);ellipse(a,b,r,r,0,cream,.8);
+  for(let j=0;j<3;j++)ellipse(a,b,r-j*2,r-j*2,0,cream,.7,2.9,4.68)
+ }
+ }else if(subject==='chem9701'){
+ const atoms=[[173,188,40],[279,111,48],[399,177,52],[476,99,37],[348,250,25],[499,218,26],[244,44,20],[146,97,22],[221,263,21]];
+ for(let [m,n] of [[0,1],[1,2],[2,3],[2,4],[2,5],[1,6],[0,7],[0,8]]){
+ let [a,b]=atoms[m],[c,d]=atoms[n];line(a,b,c,d,cream,11);line(a,b,c,d,ink,7);line(a-1,b-1,c-1,d-1,cream,2)
+ }
+ for(let [a,b,r] of atoms){
+ dot(a,b,r,ink);ellipse(a,b,r,r,0,cream,1.6);
+ ctx.save();ctx.translate(a,b);ctx.rotate(-.63);ctx.beginPath();ctx.arc(0,0,r,0,full);ctx.clip();
+ for(let j=-r;j<r;j+=1.85){let w=Math.sqrt(r*r-j*j);ctx.beginPath();ctx.moveTo(-w,j);ctx.quadraticCurveTo(0,j+w*.62,w,j);ctx.strokeStyle=cream;ctx.lineWidth=.94-.67*j/r;ctx.stroke()}
+ for(let i=0;i<r*14;i++)dot((rand()-.5)*r*2,(rand()-.5)*r*2,rand()*.73,cream)
+ ctx.restore()
+ }
+ }else{
+ // Herbarium plate. A slightly asymmetric rachis and hand-hatched leaves.
+ function leaf(a,b,angle,size){
+ ctx.save();ctx.translate(a,b);ctx.rotate(angle);ctx.scale(size/100,size/100);
+ ctx.beginPath();ctx.moveTo(0,0);ctx.bezierCurveTo(27,-31,71,-9,100,0);ctx.bezierCurveTo(59,3,45,38,0,0);ctx.fillStyle=ink;ctx.fill();ctx.lineWidth=1.2;ctx.strokeStyle=cream;ctx.stroke();
+ ctx.clip();for(let k=-50;k<110;k+=2.3){line(k,0,k+38,-26,cream,.85);line(k,0,k+39,24,cream,1.35)}line(0,0,100,0,cream,2.3);ctx.restore()
+ }
+ for(let [angle,base,scale] of [[-2.38,341,.76],[-.55,318,.74],[-1.37,305,1.04]]){
+ ctx.save();ctx.translate(base,304);ctx.rotate(angle);ctx.scale(scale,scale);ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(128,-7,229,0);ctx.strokeStyle=cream;ctx.lineWidth=3;ctx.stroke();
+ for(let j=0;j<8;j++)for(let d of [-1,1]){let n=59+j*21+(d===1?9:0);leaf(n,-3,d*(1.37-.075*j),99-6*j+rand()*6)}
+ leaf(224,-1,0,53);ctx.restore()
+ }
+ }
+}
+
+  const canvas=document.createElement('canvas');
+  canvas.width=1240;canvas.height=640;
+  try{
+   scene(SUBJECT_KEY,canvas);
+   const image=canvas.toDataURL('image/png');
+   if(image.startsWith('data:image/'))document.body.style.setProperty('--print','url("'+image+'")');
+  }catch(error){console.warn('封面插图暂不可用',error)}
+  finally{canvas.width=canvas.height=0;}
+ };
+ probe.src='plate-'+SUBJECT_KEY+'.webp';
+}
+
 function lastUnfinished(){const last=Object.entries(attempts).filter(([q,o])=>!o.s&&byId.has(q)).sort((a,b)=>b[1].t-a[1].t)[0];if(!last)return null;
   return realSetOf(byId.get(last[0]));}
 function nextSuggest(){for(const p of (PLAN.suggestOrder||PAPERS)){const P=PLAN.papers[p];if(PLAN.learning){const sets=learningActiveSets(P).slice().sort((a,b)=>({homework:0,stage:1,final:2}[a.phase]-{homework:0,stage:1,final:2}[b.phase])||a.ch-b.ch);const s=sets.find(s=>!isDone(s.id));if(s)return s;continue;}for(const ch of P.chapters)for(const c of SETCODES){const s=P.sets.find(x=>x.ch===ch&&x.set===c);if(s&&!isDone(s.id))return s;}}return null;}
@@ -2829,7 +2953,11 @@ function renderHome(){if($('#viewHome').hidden)return;const st=xpStats(),lv=lvlO
   $('#folioDate').textContent=new Date().toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long'});
   const last=setOf(lastUnfinished()),ls=studentSetVisible(last)?last.id:null,sug=nextSuggest();
   const focus=ls?last:sug;
-  let html=academyCover(focus,!!ls)+'<div class="folio-left">';
+  // Keep the cover independent of the optional assignment and feedback panels.
+  const home=$('#homeWrap');
+  home.innerHTML=academyCover(focus,!!ls);
+  ensureCoverArt();
+  let html='<div class="folio-left">';
   const pend=allSets().filter(studentSetVisible).filter(s=>subs[s.id]&&!isDone(s.id));
   html+=`<div class="card continue-card"><h3>我的任务<button class="folio-link" data-nav="plan" data-all-topics>全部题目　›</button></h3>`;
   const tasks=[...new Set([...(ls?[last]:[]),...pend.slice(0,3),...(sug?[sug]:[])])];
@@ -2850,7 +2978,7 @@ function renderHome(){if($('#viewHome').hidden)return;const st=xpStats(),lv=lvlO
   html+=`<div class="card progress-card"><h3>各卷进度</h3>${PAPERS.map(p=>{const st2=stats(p);return `<div class="row"><div class="tx"><b>${PLAN.papers[p].label}</b><small>已清零 ${st2.done}/${st2.req} 套${PLAN.papers[p].exam?` · 距考试 ${Math.ceil((new Date(PLAN.papers[p].exam)-new Date(td))/864e5)} 天`:''}</small></div><div style="width:120px"><div class="xpbar" style="margin:0"><i style="width:${st2.pct}%"></i></div></div><b style="color:var(--crimson);min-width:44px;text-align:right">${st2.pct}%</b></div>`;}).join('')}</div>`;
   const nw=todo().length,a1=Object.keys(notes).filter(q=>byId.has(q)&&byId.get(q).mc===1).length,a2=Object.keys(notes).filter(q=>byId.has(q)&&byId.get(q).mc!==1).length;
   html+=`<div class="card review-card"><h3>复习与巩固</h3><div class="big3"><button data-rev="wrong"><b>${nw}</b><small>${SUBJECT_PAGE?'错题':'选择题错题'}</small></button>${MATH_PAGE?`<button data-rev="history"><b>${recordedItems().length}</b><small>做题记录</small></button>`:`<button data-rev="a1"><b>${a1}</b><small>选择题批注</small></button>`}<button data-rev="a2"><b>${a2}</b><small>${SUBJECT_PAGE?'手写题批注':'AS大题批注'}</small></button></div><div class="n" style="margin-top:8px">批注页里是你特意加过笔记区的题——自己标出来的复习重点。</div></div>`;
-  $('#homeWrap').innerHTML=html;}
+  home.insertAdjacentHTML('beforeend',html);}
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){openSet(g.dataset.go);return;}
   const nv=e.target.closest('[data-nav]');if(nv){if(nv.hasAttribute('data-all-topics')){stabRemember();doSet=null;}switchView(nv.dataset.nav);renderAll();scrollTo(0,0);return;}
   const rv=e.target.closest('[data-rev]');if(rv){revView=rv.dataset.rev;switchView('rev');renderAll();scrollTo(0,0);}});
@@ -4406,7 +4534,7 @@ studentPortal.start();
     const source=document.getElementById('physicsStudent');
     script.textContent=source.textContent;source.remove();
   }else{
-    script.src='student-'+key+'.js?v=20261212221601';
+    script.src='student-'+key+'.js?v=20261212223012';
     script.onerror=()=>{
       const box=document.getElementById('login');
       box.hidden=false;
