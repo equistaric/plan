@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
 <meta name="theme-color" content="#A51C30">
 <script>window.PLAN_SYNC={"url": "https://pijljjeypqnbypjzfewn.supabase.co", "key": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpamxqamV5cHFuYnlwanpmZXduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg0NTA2NzcsImV4cCI6MjEwNDAyNjY3N30.aEeOZHWf3sad4Xa_juNjHGQ4LeXX55aCUMql7ENvYk8", "table": "progress"};</script>
-<script src="config.js?v=20261212223718"></script>
+<script src="config.js?v=20261212233410"></script>
 <style>
 :root{--crimson:#A51C30;--crimson-d:#6F1220;--crimson-l:#C8455A;--bg:#f7f5f5;--card:#fff;--ink:#1e232a;--muted:#6e7681;--line:#e6e2e2;
   --hi:#fdf3f4;--green:#1E7A34;--green-l:#e6f4ea;--amber:#b7791f;--amber-l:#fff6e5;--sat:#f3e9eb;--radius:12px;
@@ -387,10 +387,6 @@ h2 {color:var(--ink);font-weight:650;font-size:17px}
 .opts {padding:12px 14px;gap:10px}
 .opt {border-width:1px;background:var(--surface-soft);font-size:16px;border-radius:10px}
 .opt.sel {border-width:1px;background:var(--crimson);border-color:var(--crimson)}
-.p2q {padding:14px 16px;gap:16px}
-.p2q .th {border-radius:8px}
-.p2q .info {font-size:12px;line-height:1.8}
-.p2q .info small {font-size:11px;line-height:1.8}
 .pill {border-width:1px;height:38px;font-size:12px;border-radius:9px}
 .dock2 {box-shadow:0 -3px 18px rgba(34,31,25,.035);padding-top:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
 /* Paper surfaces retain their original geometry, padding and touch handling. */
@@ -635,10 +631,6 @@ td .sub {font-size:10.5px;margin-top:3px}
   .setbar button {font-size:11px;padding:6px 9px}
   .annotbar {padding:6px;gap:4px}
   .opts {padding:10px;gap:7px}
-  .p2q {padding:12px;gap:10px}
-  .p2q .th {width:82px;height:58px}
-  .p2q .info {font-size:11px}
-  .p2q .info small {font-size:10px}
   .dock2 {gap:7px}
   .dock2 button {font-size:12px;padding:8px 10px}
   .fbar {gap:8px}
@@ -1154,12 +1146,7 @@ header{background:var(--bg);border-bottom:1px solid var(--line)}header .hbar{dis
 }
 .student-app .qbox .question-actions [data-nbdel]{color:var(--crimson)}
 .student-app .qbox .question-actions .hint-btn:before{line-height:1}
-.student-app .qbox .p2q .question-actions{flex:0 0 auto}
-.student-app .qbox .p2q .question-actions button.sm{flex:0 0 96px;width:96px}
 @media(max-width:760px){
- .student-app .qbox .p2q{flex-wrap:wrap}
- .student-app .qbox .p2q .question-actions{flex:1 0 100%;justify-content:flex-end}
- .student-app .qbox .p2q .question-actions button.sm{flex:1 1 0;width:auto}
  .student-app .qbox .qf.question-actions{padding:0 10px 10px;gap:7px}
 }
 @media(max-width:590px){
@@ -1457,7 +1444,7 @@ function setupSubjectPage(teacher) {
     document.querySelector('.login-card a[href="./"]').href=subject.student + (MOCK ? links[0].search : '');
   } else {
     document.querySelector('#segRev [data-v="wrong"]').firstChild.textContent='错题本';
-    document.querySelector('#segRev [data-v="a2"]').firstChild.textContent='手写题批注';
+    document.querySelector('#segRev [data-v="a2"]').firstChild.textContent='大题批注';
     if(MATH_PAGE)document.querySelector('#segRev [data-v="a1"]').hidden=true;
   }
 }
@@ -1617,7 +1604,7 @@ function partAnswerHtml(it,i){
     const back=document.getElementById(backId);icon(back,'back',id==='lecture'?'结束讲题':'返回');doc.append(back);
     const tabs=id==='writer'&&document.getElementById('wSetTabs');if(tabs)doc.append(tabs);
     const title=document.getElementById(titleId);title.classList.add('ink-document-title');doc.append(title);
-    const mode=id==='writer'&&document.getElementById('wMode');if(mode)doc.append(mode);
+    const mode=id==='writer'&&document.getElementById('wMode');if(mode)doc.append(mode);const picker=id==='writer'&&document.getElementById('wPicker');if(picker)doc.append(picker);
     tools.classList.add('ink-tools');
   }
   const roots=()=>Array.from(document.querySelectorAll('#wTools,#gTools,#lTools,#annotbar .tools'));
@@ -1732,7 +1719,7 @@ function partAnswerHtml(it,i){
   addEventListener('resize',schedule);schedule();
 })();
 
-const BUILD='20261212223718';
+const BUILD='20261212233410';
 const SY=window.PLAN_SYNC||{};
 const MOCK=new URLSearchParams(location.search).get('mock');
 let PAPERS=[],SETCODES=[],SETYS={},byId=new Map(),Q2SET=new Map();
