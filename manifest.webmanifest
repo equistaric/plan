@@ -1,6 +1,6 @@
 {
- "name": "Physics 学习系统 (CIE 9702 · Edexcel IAL)",
- "short_name": "ESIC刷物理",
+ "name": "ESIC 学生学习系统",
+ "short_name": "ESIC 学习",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
