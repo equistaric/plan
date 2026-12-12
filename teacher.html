@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
 <meta name="theme-color" content="#A51C30">
 <script>window.PLAN_SYNC={"url": "https://pijljjeypqnbypjzfewn.supabase.co", "key": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpamxqamV5cHFuYnlwanpmZXduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg0NTA2NzcsImV4cCI6MjEwNDAyNjY3N30.aEeOZHWf3sad4Xa_juNjHGQ4LeXX55aCUMql7ENvYk8", "table": "progress"};</script>
-<script src="config.js?v=20261212134132"></script>
+<script src="config.js?v=20261212164945"></script>
 <style>
 :root{--crimson:#A51C30;--crimson-d:#6F1220;--crimson-l:#C8455A;--bg:#f7f5f5;--card:#fff;--ink:#1e232a;--muted:#6e7681;--line:#e6e2e2;
   --hi:#fdf3f4;--green:#1E7A34;--green-l:#e6f4ea;--amber:#b7791f;--amber-l:#fff6e5;--sat:#f3e9eb;--radius:12px;
@@ -1227,6 +1227,10 @@ function setupSubjectPage(teacher) {
   if(MOCK)for(const key of ['mock','type']) {
     const value=new URLSearchParams(location.search).get(key);if(value)query.set(key,value);
   }
+  if(teacher)document.querySelector('.student-entry')?.addEventListener('click',()=>{
+    sessionStorage.setItem('esic.student.teacherPreviewFrom',SUBJECT_KEY+':dashboard');
+    sessionStorage.setItem('esic.student.subject',SUBJECT_KEY);
+  });
   if(teacher)links.forEach((link,i)=>{
     const key=others[i],target=subjects[key];
     link.href=teacher?target.teacher:target.student;
@@ -1547,7 +1551,7 @@ function partAnswerHtml(it,i){
   addEventListener('resize',schedule);schedule();
 })();
 
-const BUILD='20261212134132';
+const BUILD='20261212164945';
 const SY=window.PLAN_SYNC||{};
 const MOCK=new URLSearchParams(location.search).get('mock');
 let PAPERS=[],SETCODES=[],SETYS={},byId=new Map(),Q2SET=new Map();

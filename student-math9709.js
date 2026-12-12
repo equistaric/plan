@@ -137,6 +137,10 @@ function setupSubjectPage(teacher) {
   if(MOCK)for(const key of ['mock','type']) {
     const value=new URLSearchParams(location.search).get(key);if(value)query.set(key,value);
   }
+  if(teacher)document.querySelector('.student-entry')?.addEventListener('click',()=>{
+    sessionStorage.setItem('esic.student.teacherPreviewFrom',SUBJECT_KEY+':dashboard');
+    sessionStorage.setItem('esic.student.subject',SUBJECT_KEY);
+  });
   if(teacher)links.forEach((link,i)=>{
     const key=others[i],target=subjects[key];
     link.href=teacher?target.teacher:target.student;
@@ -228,7 +232,8 @@ function mountSubjectReader(host, bank) {
   function pictures(selector,paths,label,fixes,field,it) {
     host.querySelector(selector).replaceChildren(...paths.map((file,i)=>{
       const img=document.createElement('img');
-      img.src=plan.imgBase+file;img.dataset.examImage=i;img.alt=label+' '+(i+1);img.style.cssText='display:block;width:100%;height:auto;margin:12px 0';
+      const path=plan.learning?.assetOverrides?.[file]||file;
+      img.src=/^(https?:)?\//.test(path)?path:plan.imgBase+path;img.dataset.examImage=i;img.alt=label+' '+(i+1);img.style.cssText='display:block;width:100%;height:auto;margin:12px 0';
       const fix=fixes?.[i];
       const group=document.createDocumentFragment(),material=subjectPartMaterial(it,i,plan.imgBase);
       if(material)group.append(material);
@@ -241,7 +246,7 @@ function mountSubjectReader(host, bank) {
   }
   function draw() {
     const it=byId.get(question.value),n=question.options.length,idx=question.selectedIndex;
-    host.querySelector('[data-ref]').textContent=it ? questionTitle(it)+' · '+it.t+' 分' : '本专题当前阶段暂缺合适题目';
+    host.querySelector('[data-ref]').textContent=it ? questionTitle(it)+' · '+(it.t??(it.mc?1:'—'))+' 分' : '本专题当前阶段暂缺合适题目';
     host.querySelector('[data-count]').textContent=n ? (idx+1)+' / '+n : '';
     showSubjectDataSheet(host.querySelector('[data-sheet]'),it);
     host.querySelector('[data-materials]').innerHTML=subjectMaterials(it,plan.imgBase);
@@ -280,7 +285,7 @@ function mountSubjectReader(host, bank) {
     topics();
   }
   options(paper,Object.entries(plan.papers).map(([k,p])=>[k,p.label]));
-  options(phase,plan.learning.phases.map(p=>[p.id,p.label+' · '+p.years]));
+  options(phase,plan.learning.phases.filter(p=>p.id!=='legacy').map(p=>[p.id,p.label+' · '+p.years]));
   paper.onchange=phase.onchange=chapters;chapter.onchange=topics;if(topic)topic.onchange=questions;question.onchange=draw;
   prev.onclick=()=>{if(!prev.disabled){question.selectedIndex--;draw();}};
   next.onclick=()=>{if(!next.disabled){question.selectedIndex++;draw();}};
@@ -647,7 +652,7 @@ function partAnswerHtml(it,i){
   addEventListener('resize',schedule);schedule();
 })();
 
-const BUILD='20261212134132';
+const BUILD='20261212164945';
 const SY=window.PLAN_SYNC||{};
 const MOCK=new URLSearchParams(location.search).get('mock');
 const $=s=>document.querySelector(s);
@@ -869,7 +874,9 @@ async function boot(){
   if(boot._user&&boot._user!==session.username)resetInkState();boot._user=session.username;   // 换了账号：清掉上一个人的笔迹缓存
   useBank(session.curr||'cie');loadCache();stabLoad();profile={username:session.username,display:session.display,role:session.role,plan_type:session.plan_type,xp};
   showApp();renderAll();
+  const active=session;
   try{const j=await rpc('me',{p_token:session.token});
+    if(active!==session)return;
     if(!j.ok){if(j.error==='auth'){logout(true);return;}throw new Error(j.error);}
     applyServer(j);const n=migrateLegacy()+migrateEdxLocal();recalcXp(false);saveCache();showApp();renderAll();
     if(n)toast(`已把本机原有记录并入账号（${n} 项）`);
@@ -2410,8 +2417,7 @@ function serialise(pages,imgs){
   const out=new Uint8Array(len);let o=0;for(const c of chunks){out.set(c,o);o+=c.length;}
   return new Blob([out],{type:'application/pdf'});}
 
-rpc=subjectTransport(rpc);
+rpc=studentPortal.renewable(subjectTransport(rpc));
 studentPortal.bind();
 setupSubjectPage(false);
-boot();
-if(studentPortal.isPreview())document.getElementById('mathPreviewButton')?.click();
+studentPortal.start();

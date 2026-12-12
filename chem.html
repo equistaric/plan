@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Equistar 学习空间">
 <meta name="theme-color" content="#A51C30">
 <script>window.PLAN_SYNC={"url": "https://pijljjeypqnbypjzfewn.supabase.co", "key": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpamxqamV5cHFuYnlwanpmZXduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg0NTA2NzcsImV4cCI6MjEwNDAyNjY3N30.aEeOZHWf3sad4Xa_juNjHGQ4LeXX55aCUMql7ENvYk8", "table": "progress"};</script>
-<script src="config.js?v=20261212134132"></script>
+<script src="config.js?v=20261212164945"></script>
 <style>
 :root{--crimson:#A51C30;--crimson-d:#6F1220;--crimson-l:#C8455A;--bg:#f7f5f5;--card:#fff;
   --ink:#1e232a;--muted:#6e7681;--line:#e6e2e2;--hi:#fdf3f4;--green:#1E7A34;--green-l:#e6f4ea;
@@ -1199,9 +1199,18 @@ const studentPortal = (() => {
   }
   const previewKey='esic.student.teacherPreviewFrom';
   function endPreview(){sessionStorage.removeItem(previewKey);}
-  function isPreview(){const origin=sessionStorage.getItem(previewKey);return known(origin)&&origin!==SUBJECT_KEY;}
-  function stored(key){
-    try{return JSON.parse(localStorage.getItem(keys[key]+'.session'));}catch{return null;}
+  // Keep teacher previews separate from any pupil who also uses this device.
+  function previewTeacher(){
+    const source=sessionStorage.getItem(previewKey);
+    if(!source)return null;
+    const [key,kind]=source.split(':');
+    if(!known(key))return null;
+    const row=stored(key,kind==='dashboard'?'tsession':'session');
+    if(!row?.token||!subjects[key].users.includes(row.username)||(kind!=='dashboard'&&row.role!=='teacher'))return null;
+    return {key,name:subjectTeacherName(row.username)};
+  }
+  function stored(key,kind='session'){
+    try{return JSON.parse(localStorage.getItem(keys[key]+'.'+kind));}catch{return null;}
   }
   function forget(key){localStorage.removeItem(keys[key]+'.session');}
   function normalized(row){
@@ -1215,9 +1224,56 @@ const studentPortal = (() => {
     try{
       const response=await fetch(SY.url+'/rest/v1/rpc/'+url,{method:'POST',signal:controller.signal,keepalive:action==='logout',
         headers:{apikey:SY.key,Authorization:'Bearer '+SY.key,'Content-Type':'application/json'},body:JSON.stringify(body)});
+      if(response.status===404)throw Error('NOINIT');
       if(!response.ok)throw Error('NET');
       return await response.json();
     }finally{clearTimeout(timer);}
+  }
+  async function exchange(primary,key,credentials){
+    let row;
+    try{
+      if(MOCK)return {...primary,ok:true};
+      row=await auth('physics','student_subject_session',{p_token:primary.token,p_subject:key});
+    }catch(e){
+      // An older server can still issue a session during an explicit sign-in.
+      if(e.message!=='NOINIT'||!credentials)throw e;
+      row=await auth(key,'login',credentials);
+    }
+    if(!row.ok||row.role!=='student'||row.username!==primary.username||row.curr!=='cie'||!row.token||row.subject&&row.subject!==key)
+      throw Error(row.error==='auth'?'auth':'学科账号暂不可用，请联系老师');
+    return row;
+  }
+  function primaryFor(user){
+    const row=stored('physics');
+    return row?.role==='student'&&row.token&&row.username===user&&row.curr!=='edx'&&
+      localStorage.getItem(ownerKey)===user?row:null;
+  }
+  async function recover(key,user){
+    const primary=primaryFor(user);
+    if(!primary||key==='physics')return null;
+    const row=await exchange(primary,key);
+    if(primaryFor(user)?.token!==primary.token)throw Error('SWITCHED');
+    const result=normalized(row);
+    localStorage.setItem(keys[key]+'.session',JSON.stringify(result));
+    return result;
+  }
+  // One renewal per expired token, including concurrent ink and grade requests.
+  let renewal;
+  function renewable(transport){
+    return async (fn,args={})=>{
+      const active=session;
+      const result=await transport(fn,args);
+      if(result?.error!=='auth'||!active||active!==session||active.role!=='student'||SUBJECT_KEY==='physics'||
+          !args.p_token||fn==='logout'||!primaryFor(active.username))return result;
+      if(active.token===args.p_token){
+        if(!renewal)renewal=recover(SUBJECT_KEY,active.username).finally(()=>{renewal=null;});
+        let row;
+        try{row=await renewal;}catch(e){if(e.message==='auth')return result;throw e;}
+        if(!row||active!==session)throw Error('SWITCHED');
+        active.token=row.token;
+      }
+      return transport(fn,{...args,p_token:active.token});
+    };
   }
   async function login(username,password){
     if(Object.hasOwn(subjectTeachers,username.trim().toLowerCase()))return rpc('login',{p_user:username,p_pass:password});
@@ -1230,22 +1286,19 @@ const studentPortal = (() => {
     if(primary.curr==='cie'){
       await Promise.all(['math9709','chem9701'].map(async key=>{
         try{
-          const row=await auth(key,'login',args);
-          if(row.ok&&row.role==='student'&&row.username===user&&row.curr==='cie')sessions[key]=row;
-        }catch{/* The available subject still opens. The missing service can be retried on sign-in. */}
+          sessions[key]=await exchange(primary,key,args);
+        }catch{/* Recover on demand if this subject is temporarily unavailable. */}
       }));
     }
     for(const key of Object.keys(keys)){
       const prior=stored(key);
       if(sessions[key])localStorage.setItem(keys[key]+'.session',JSON.stringify(normalized(sessions[key])));
-      else if(prior?.username!==user||primary.curr!=='cie')forget(key);
+      else if(prior?.username!==user||prior.role!=='student'||primary.curr!=='cie')forget(key);
     }
     localStorage.setItem(ownerKey,user);
     const chosen=sessions[SUBJECT_KEY]||stored(SUBJECT_KEY);
-    if(SUBJECT_KEY!=='physics'&&primary.curr==='cie'&&!chosen)
-      return {ok:false,error:'已登录，当前学科服务暂时不可用。可以切换学科或重新登录。'};
     if(!chosen){
-      select('physics');location.reload();return {ok:false};
+      select('physics');location.reload();return {ok:false,error:'已登录，正在打开物理…'};
     }
     return chosen.ok?chosen:{...chosen,ok:true};
   }
@@ -1269,12 +1322,13 @@ const studentPortal = (() => {
       history.replaceState(null,'','./'+location.search+location.hash);
     }
     if(sessionStorage.getItem(previewKey)===SUBJECT_KEY)endPreview();
-    if(isPreview())session=null;
+    const teacher=previewTeacher();
+    if(teacher)session=null;
+    else endPreview();
     const owner=localStorage.getItem(ownerKey);
+    if(!teacher&&primaryFor(owner)&&session?.role==='teacher')session=null;
     if(session?.role==='student'&&owner&&owner!==session.username){forget(SUBJECT_KEY);session=null;}
     if(session?.role==='student'&&!owner)localStorage.setItem(ownerKey,session.username);
-    if(!session&&!isPreview()&&owner&&Object.keys(keys).some(key=>stored(key)?.username===owner))
-      document.getElementById('loginErr').textContent='请再登录一次，即可在本机切换可用学科。';
     async function switchCourse(next){
       picker.value=SUBJECT_KEY;
       if(picker.disabled||!known(next)||next===SUBJECT_KEY||session?.curr==='edx')return;
@@ -1289,8 +1343,15 @@ const studentPortal = (() => {
           if(npend()&&localStorage.getItem(ukey('pending'))!==JSON.stringify(pending))
             throw Error('当前作答还未保存，请在同步完成后切换学科');
         }
+        if(session?.role==='student'){
+          const target=stored(next);
+          if(target?.role!=='student'||target.username!==session.username||!target.token){
+            if(!await recover(next,session.username))throw Error('统一登录已失效，请先验证账号');
+          }
+        }
         if(session?.role==='teacher')sessionStorage.setItem(previewKey,SUBJECT_KEY);
-        select(next);
+        if(teacher||session?.role==='teacher')sessionStorage.setItem(choiceKey,next);
+        else select(next);
         location.reload();
       }catch(e){picker.disabled=false;toast(errMsg(e));}
     }
@@ -1300,13 +1361,49 @@ const studentPortal = (() => {
       if(button&&!button.disabled)switchCourse(button.dataset.course);
     });
     window.addEventListener('storage',e=>{
+      if(teacher){if(!previewTeacher())location.reload();return;}
       if(!session)return;
       if(e.key===keys[SUBJECT_KEY]+'.session'&&stored(SUBJECT_KEY)?.token!==session.token){
         flushInk();location.reload();
       }
     });
   }
-  return {current,select,bind,login,logoutOthers,isPreview,endPreview};
+  async function start(){
+    const teacher=previewTeacher();
+    if(teacher){
+      showCourseChoices(true);
+      $('#login').hidden=true;
+      $('#viewHome').hidden=false;
+      $('#userBox').hidden=false;
+      $('#studentSubject').hidden=false;
+      $('#nameLbl').textContent=teacher.name;
+      const dashboard=sessionStorage.getItem(previewKey).endsWith(':dashboard');
+      $('#btnUser').title=dashboard?'返回教学工作台':'返回'+subjects[teacher.key].name;
+      $('#btnUser').onclick=()=>{
+        endPreview();sessionStorage.setItem(choiceKey,teacher.key);
+        if(dashboard)location.href=subjects[teacher.key].teacher;
+        else location.reload();
+      };
+      $('#syncLbl').textContent='教师只读预览';
+      document.title='Equistar 学习空间 · '+subject.name;
+      $('#viewHome h1').textContent=subject.name+'题库';
+      history.replaceState(null,'',location.pathname+location.search);
+      mountSubjectReader($('#homeWrap'),BANKS[SUBJECT_PAGE?SUBJECT_KEY:'cie']);
+      return;
+    }
+    // Old installations often have just the original physics session.
+    const primary=stored('physics');
+    if(!session&&SUBJECT_KEY!=='physics'&&primary?.role==='student'&&primary.curr!=='edx'){
+      if(!localStorage.getItem(ownerKey))localStorage.setItem(ownerKey,primary.username);
+      try{session=await recover(SUBJECT_KEY,primary.username);}
+      catch(e){
+        if(e.message==='SWITCHED'){location.reload();return;}
+        if(e.message!=='auth'){select('physics');location.reload();return;}
+      }
+    }
+    return boot();
+  }
+  return {current,select,bind,login,logoutOthers,start,renewable,endPreview};
 })();
 </script>
 </head>
@@ -1576,6 +1673,10 @@ function setupSubjectPage(teacher) {
   if(MOCK)for(const key of ['mock','type']) {
     const value=new URLSearchParams(location.search).get(key);if(value)query.set(key,value);
   }
+  if(teacher)document.querySelector('.student-entry')?.addEventListener('click',()=>{
+    sessionStorage.setItem('esic.student.teacherPreviewFrom',SUBJECT_KEY+':dashboard');
+    sessionStorage.setItem('esic.student.subject',SUBJECT_KEY);
+  });
   if(teacher)links.forEach((link,i)=>{
     const key=others[i],target=subjects[key];
     link.href=teacher?target.teacher:target.student;
@@ -1667,7 +1768,8 @@ function mountSubjectReader(host, bank) {
   function pictures(selector,paths,label,fixes,field,it) {
     host.querySelector(selector).replaceChildren(...paths.map((file,i)=>{
       const img=document.createElement('img');
-      img.src=plan.imgBase+file;img.dataset.examImage=i;img.alt=label+' '+(i+1);img.style.cssText='display:block;width:100%;height:auto;margin:12px 0';
+      const path=plan.learning?.assetOverrides?.[file]||file;
+      img.src=/^(https?:)?\//.test(path)?path:plan.imgBase+path;img.dataset.examImage=i;img.alt=label+' '+(i+1);img.style.cssText='display:block;width:100%;height:auto;margin:12px 0';
       const fix=fixes?.[i];
       const group=document.createDocumentFragment(),material=subjectPartMaterial(it,i,plan.imgBase);
       if(material)group.append(material);
@@ -1680,7 +1782,7 @@ function mountSubjectReader(host, bank) {
   }
   function draw() {
     const it=byId.get(question.value),n=question.options.length,idx=question.selectedIndex;
-    host.querySelector('[data-ref]').textContent=it ? questionTitle(it)+' · '+it.t+' 分' : '本专题当前阶段暂缺合适题目';
+    host.querySelector('[data-ref]').textContent=it ? questionTitle(it)+' · '+(it.t??(it.mc?1:'—'))+' 分' : '本专题当前阶段暂缺合适题目';
     host.querySelector('[data-count]').textContent=n ? (idx+1)+' / '+n : '';
     showSubjectDataSheet(host.querySelector('[data-sheet]'),it);
     host.querySelector('[data-materials]').innerHTML=subjectMaterials(it,plan.imgBase);
@@ -1719,7 +1821,7 @@ function mountSubjectReader(host, bank) {
     topics();
   }
   options(paper,Object.entries(plan.papers).map(([k,p])=>[k,p.label]));
-  options(phase,plan.learning.phases.map(p=>[p.id,p.label+' · '+p.years]));
+  options(phase,plan.learning.phases.filter(p=>p.id!=='legacy').map(p=>[p.id,p.label+' · '+p.years]));
   paper.onchange=phase.onchange=chapters;chapter.onchange=topics;if(topic)topic.onchange=questions;question.onchange=draw;
   prev.onclick=()=>{if(!prev.disabled){question.selectedIndex--;draw();}};
   next.onclick=()=>{if(!next.disabled){question.selectedIndex++;draw();}};
@@ -2086,7 +2188,7 @@ function partAnswerHtml(it,i){
   addEventListener('resize',schedule);schedule();
 })();
 
-const BUILD='20261212134132';
+const BUILD='20261212164945';
 const SY=window.PLAN_SYNC||{};
 const MOCK=new URLSearchParams(location.search).get('mock');
 const $=s=>document.querySelector(s);
@@ -2308,7 +2410,9 @@ async function boot(){
   if(boot._user&&boot._user!==session.username)resetInkState();boot._user=session.username;   // 换了账号：清掉上一个人的笔迹缓存
   useBank(session.curr||'cie');loadCache();stabLoad();profile={username:session.username,display:session.display,role:session.role,plan_type:session.plan_type,xp};
   showApp();renderAll();
+  const active=session;
   try{const j=await rpc('me',{p_token:session.token});
+    if(active!==session)return;
     if(!j.ok){if(j.error==='auth'){logout(true);return;}throw new Error(j.error);}
     applyServer(j);const n=migrateLegacy()+migrateEdxLocal();recalcXp(false);saveCache();showApp();renderAll();
     if(n)toast(`已把本机原有记录并入账号（${n} 项）`);
@@ -3849,11 +3953,10 @@ function serialise(pages,imgs){
   const out=new Uint8Array(len);let o=0;for(const c of chunks){out.set(c,o);o+=c.length;}
   return new Blob([out],{type:'application/pdf'});}
 
-rpc=subjectTransport(rpc);
+rpc=studentPortal.renewable(subjectTransport(rpc));
 studentPortal.bind();
 setupSubjectPage(false);
-boot();
-if(studentPortal.isPreview())document.getElementById('mathPreviewButton')?.click();
+studentPortal.start();
 </script>
 </body>
 </html>
