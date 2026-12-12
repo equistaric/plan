@@ -647,7 +647,7 @@ function partAnswerHtml(it,i){
   addEventListener('resize',schedule);schedule();
 })();
 
-const BUILD='20261212134000';
+const BUILD='20261212134132';
 const SY=window.PLAN_SYNC||{};
 const MOCK=new URLSearchParams(location.search).get('mock');
 const $=s=>document.querySelector(s);
@@ -833,11 +833,19 @@ async function flush(){
 
 /* ---- 登录 / 启动 / 导航 ---- */
 const VIEWS={home:'#viewHome',plan:'#viewPlan',rev:'#viewRev',me:'#viewMe'};
-function showLogin(){document.title='Equistar 学习空间';document.querySelector('header .t1').textContent='Equistar 学习空间';
+function showCourseChoices(home){
+  const choices=$('#subjects'),host=$(home?'#homeCourses':'#loginCourses');
+  if(choices.parentElement!==host)host.append(choices);
+  for(const btn of choices.querySelectorAll('[data-course]')){
+    btn.disabled=home&&session?.curr==='edx'&&btn.dataset.course!=='physics';
+    btn.setAttribute('aria-pressed',String(btn.dataset.course===SUBJECT_KEY));
+  }
+}
+function showLogin(){showCourseChoices(false);document.title='Equistar 学习空间';document.querySelector('header .t1').textContent='Equistar 学习空间';
   document.querySelector('header .t2').textContent='Equistar International College';
   document.querySelector('.login-card .t2').textContent='使用学生账号登录，切换学科后可继续上次的练习。';
   $('#studentSubject').hidden=false;$('#studentSubject option[value=math9709]').disabled=$('#studentSubject option[value=chem9701]').disabled=false;$('#login').hidden=false;Object.values(VIEWS).forEach(s=>$(s).hidden=true);$('#mainnav').hidden=true;$('#userBox').hidden=true;setTimeout(()=>$('#inUser').focus(),50);}
-function showApp(){$('#studentSubject').hidden=false;for(const btn of document.querySelectorAll('[data-course]')){btn.disabled=session.curr==='edx'&&btn.dataset.course!=='physics';btn.setAttribute('aria-pressed',String(btn.dataset.course===SUBJECT_KEY));}$('#studentSubject option[value=math9709]').disabled=$('#studentSubject option[value=chem9701]').disabled=session.curr==='edx';$('#login').hidden=true;$('#mainnav').hidden=false;$('#userBox').hidden=false;$('#nameLbl').textContent=profile.display||profile.username;if(location.hash==='#subjects'){history.replaceState(null,'',location.pathname+location.search);switchView('home');}else switchView(view);}
+function showApp(){showCourseChoices(true);$('#studentSubject').hidden=false;$('#studentSubject option[value=math9709]').disabled=$('#studentSubject option[value=chem9701]').disabled=session.curr==='edx';$('#login').hidden=true;$('#mainnav').hidden=false;$('#userBox').hidden=false;$('#nameLbl').textContent=profile.display||profile.username;if(location.hash==='#subjects'){history.replaceState(null,'',location.pathname+location.search);switchView('home');}else switchView(view);}
 $('#loginForm').addEventListener('submit',async e=>{e.preventDefault();if(e.currentTarget.dataset.backendPending)return;
   const u=$('#inUser').value.trim(),p=$('#inPass').value;if(!u||!p)return;
   $('#loginErr').textContent='';$('#btnLogin').disabled=true;
