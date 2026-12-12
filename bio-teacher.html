@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
 <meta name="theme-color" content="#A51C30">
 <script>window.PLAN_SYNC={"url": "https://pijljjeypqnbypjzfewn.supabase.co", "key": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpamxqamV5cHFuYnlwanpmZXduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg0NTA2NzcsImV4cCI6MjEwNDAyNjY3N30.aEeOZHWf3sad4Xa_juNjHGQ4LeXX55aCUMql7ENvYk8", "table": "progress"};</script>
-<script src="config.js?v=20261212223012"></script>
+<script src="config.js?v=20261212223718"></script>
 <style>
 :root{--crimson:#A51C30;--crimson-d:#6F1220;--crimson-l:#C8455A;--bg:#f7f5f5;--card:#fff;--ink:#1e232a;--muted:#6e7681;--line:#e6e2e2;
   --hi:#fdf3f4;--green:#1E7A34;--green-l:#e6f4ea;--amber:#b7791f;--amber-l:#fff6e5;--sat:#f3e9eb;--radius:12px;
@@ -813,9 +813,10 @@ body:has(.writer.on,.grader.on,.lecture.on) {overscroll-behavior:none}
 .student-app #wInner .paper-note-host {position:relative;height:calc(42px / var(--paper-zoom,1))}
 .student-app #wInner .paper-note-rail {position:absolute;display:flex;align-items:center;gap:8px;height:34px;line-height:1.2;transform-origin:top left;z-index:3;pointer-events:none;box-sizing:border-box}
 .student-app #wInner .paper-note-rail.slot,.student-app #wInner .paper-note-rail.head {top:calc(4px / var(--paper-zoom,1))}
-.student-app #wInner .paper-note-rail.foot {bottom:calc(4px / var(--paper-zoom,1));transform-origin:bottom left}
 .student-app #wInner .paper-note-rail button {position:static;flex:none;pointer-events:auto;min-height:30px;margin-left:auto;font-size:12px;line-height:1.2;padding:5px 10px;white-space:nowrap}
-.student-app #wInner .paper-note-rail .nbl {position:static;font-size:11px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.student-app #wInner .paper-note-rail :is([data-nbadd],[data-nbx],[data-nbdel]) {display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:88px;height:34px;padding:0 6px;font-size:13px;font-weight:600;line-height:1;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);touch-action:manipulation}
+.student-app #wInner .paper-note-rail .nbdel {margin-left:0;color:var(--crimson)}
+.student-app #wInner .paper-note-rail .nbl {position:static;min-width:0;font-size:11px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* Notebook workspace: the supplied Goodnotes layout with Harvard crimson
    document/tool bars. Native controls and their event delegation are retained. */
@@ -1139,6 +1140,34 @@ header{background:var(--bg);border-bottom:1px solid var(--line)}header .hbar{dis
  #homeWrap .big3 button::after{display:none}
  #homeWrap .big3 button small{font-size:12px}
  .folio-left .learning-flow{padding-top:0}
+}
+
+@media screen{
+/* Give every action the same baseline, touch area and gap, with or without a hint. */
+.student-app .qbox .question-actions{display:flex;align-items:center;gap:10px;flex-wrap:nowrap}
+.student-app .qbox .qf.question-actions{padding:0 14px 12px}
+.student-app .inline-note-tools{display:contents}
+.student-app .qbox .question-actions button.sm{
+ display:inline-flex;align-items:center;justify-content:center;flex:1 1 0;min-width:0;max-width:104px;
+ box-sizing:border-box;height:44px;min-height:44px;margin:0;padding:0 4px!important;
+ border-radius:7px;line-height:1.2;font-size:13px;font-weight:600;white-space:nowrap;touch-action:manipulation;
+}
+.student-app .qbox .question-actions [data-nbdel]{color:var(--crimson)}
+.student-app .qbox .question-actions .hint-btn:before{line-height:1}
+.student-app .qbox .p2q .question-actions{flex:0 0 auto}
+.student-app .qbox .p2q .question-actions button.sm{flex:0 0 96px;width:96px}
+@media(max-width:760px){
+ .student-app .qbox .p2q{flex-wrap:wrap}
+ .student-app .qbox .p2q .question-actions{flex:1 0 100%;justify-content:flex-end}
+ .student-app .qbox .p2q .question-actions button.sm{flex:1 1 0;width:auto}
+ .student-app .qbox .qf.question-actions{padding:0 10px 10px;gap:7px}
+}
+@media(max-width:590px){
+ .student-app .qbox .qf:has([data-expl]) .long-label,
+ .student-app .qbox .qf:has([data-expl]) .hint-btn:before{display:none}
+ .student-app .qbox .qf.question-actions:has([data-expl]){gap:4px}
+ .student-app .qbox .qf:has([data-expl]) button.sm{font-size:12px;padding:0 1px!important}
+}
 }
 
 .mr-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:10px 14px;margin-bottom:16px}
@@ -1879,7 +1908,7 @@ function partAnswerHtml(it,i){
     const match=inner.style.transform.match(/scale\(([\d.e+-]+)\)/),z=match?Math.max(1,+match[1]||1):1;
     const zoom=String(z);if(writer.style.getPropertyValue('--paper-zoom')!==zoom)writer.style.setProperty('--paper-zoom',zoom);
     inner.querySelectorAll('.nbslot').forEach(slot=>wrap(slot,'button','slot'));
-    inner.querySelectorAll('.strip.nb').forEach(nb=>{wrap(nb,'.nbl,.nbdel','head');wrap(nb,'.nbx','foot');});
+    inner.querySelectorAll('.strip.nb').forEach(nb=>wrap(nb,'.nbl,.nbx,.nbdel','head'));
     inner.querySelectorAll('[data-nbtop]').forEach(button=>{
       const host=button.parentElement;if(host.classList.contains('paper-note-rail'))return;
       host.classList.add('paper-note-host');wrap(host,'*','slot');
@@ -1900,7 +1929,7 @@ function partAnswerHtml(it,i){
   addEventListener('resize',schedule);schedule();
 })();
 
-const BUILD='20261212223012';
+const BUILD='20261212223718';
 const SY=window.PLAN_SYNC||{};
 const MOCK=new URLSearchParams(location.search).get('mock');
 let PAPERS=[],SETCODES=[],SETYS={},byId=new Map(),Q2SET=new Map();
