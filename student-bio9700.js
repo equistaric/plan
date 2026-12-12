@@ -647,7 +647,7 @@ function partAnswerHtml(it,i){
   addEventListener('resize',schedule);schedule();
 })();
 
-const BUILD='20261212233410';
+const BUILD='20261212235916';
 const SY=window.PLAN_SYNC||{};
 const MOCK=new URLSearchParams(location.search).get('mock');
 const $=s=>document.querySelector(s);
@@ -1631,7 +1631,7 @@ function renderQuestionPicker(){
     <p>已提交 ${submitted} / ${total} · 已批改 ${graded}</p>
     <div class="question-grid">${W.list.map((q,i)=>{
       const r=byId.get(q),sm=selfOf(q),g=grades[q];
-      const state=g?(g.sc==null?'已批改':`${g.sc}/${g.tt||'?'} 分`):sm?`自评 ${sm.s}/${sm.t}`:attempts[q]?.s?'已提交':inkIds[q]||pending.ink[q]?.length?'草稿':'未作答';
+      const state=g?(g.sc==null?'已批改':`${g.sc}/${g.tt||'?'} 分`):sm?`自评 ${sm.s}/${sm.t}`:attempts[q]?.s?'已提交':questionState(q)==='draft'?'已写未交':'未写';
       return `<button data-wgo="${esc(q)}" title="${esc(r.o)}" aria-current="${q===W.q}"><b>${pad(i+1)}</b><small>${flagged(q)?'✎ ':''}${state}</small></button>`;
     }).join('')}</div>
     ${s&&!isHW(doSet)?`<details class="paper-progress"><summary>纸上练习进度</summary>${pills(s)}</details>`:''}`;
@@ -1642,9 +1642,60 @@ $('#wPicker').onclick=()=>{
   $('#wQuestionsBody [aria-current="true"]')?.scrollIntoView({block:'nearest'});
 };
 $('#wQuestionsClose').onclick=()=>$('#wQuestions').close();
-function wProg(){const el=$('#wProg');if(!W.q||W.list.length<2){el.hidden=true;return;}el.hidden=false;const idx=W.list.indexOf(W.q),saved=W.list.filter(q=>attempts[q]&&attempts[q].s).length;
-  el.innerHTML=W.list.map((q,i)=>`<i class="${attempts[q]&&attempts[q].s?'s':''} ${i===idx?'cur':''}" data-wgo="${q}" title="第 ${i+1} 题"></i>`).join('')+`<span>第 ${idx+1} / ${W.list.length} 题 · 已提交 ${saved}</span>`;}
-document.addEventListener('click',e=>{const g=e.target.closest('[data-wgo]');if(g&&$('#writer').classList.contains('on')){$('#wQuestions').close();if(g.dataset.wgo===W.q)return;flushInk();commit();openWriter(g.dataset.wgo,{annot:W.annot});}});
+// Local strokes (including an unsynced clear) take priority over the server's last ink timestamp.
+function questionState(q){
+  if(attempts[q]?.s||grades[q])return 'sent';
+  const strokes=INKLOADED.has(q)||DRAW.dirty.has(q)?INKS[q]:pending.ink[q]??inkCache[q];
+  return (strokes!=null?strokes.length:inkIds[q])?'draft':'empty';
+}
+const railLabels={empty:'未写',draft:'已写，未提交',sent:'已提交'};
+const rail=$('#wNumbers'),leftRail=$('#wRailLeft'),rightRail=$('#wRailRight');
+let lastRailList=null,activeNumber=null;
+function railEdges(){
+  leftRail.disabled=rail.scrollLeft<=1;
+  rightRail.disabled=rail.scrollLeft+rail.clientWidth>=rail.scrollWidth-1;
+}
+function fitRail(){
+  if(!activeNumber||!rail.clientWidth)return;
+  const available=rail.clientWidth+(leftRail.hidden?0:leftRail.offsetWidth+rightRail.offsetWidth);
+  const overflow=rail.lastElementChild.offsetLeft+rail.lastElementChild.offsetWidth>available+1;
+  leftRail.hidden=rightRail.hidden=!overflow;
+  const start=activeNumber.offsetLeft,end=start+activeNumber.offsetWidth;
+  if(start<rail.scrollLeft||end>rail.scrollLeft+rail.clientWidth)rail.scrollLeft=start-(rail.clientWidth-activeNumber.offsetWidth)/2;
+  railEdges();
+}
+rail.addEventListener('scroll',railEdges,{passive:true});
+for(const [b,dir] of [[leftRail,-1],[rightRail,1]])b.onclick=()=>{rail.scrollLeft+=dir*Math.max(44,rail.clientWidth-44);railEdges();};
+if(typeof ResizeObserver!=='undefined')new ResizeObserver(fitRail).observe($('#wProg'));
+else window.addEventListener('resize',fitRail);
+function updateNumber(btn,q){
+  const state=questionState(q);
+  if(btn.dataset.state===state)return;
+  btn.dataset.state=state;
+  btn.title=`第 ${btn.textContent} 题 · ${railLabels[state]}`;
+  btn.setAttribute('aria-label',btn.title);
+}
+function wProg(){
+  // Keep the scroll position and DOM stable when the pen lifts, erases or undoes.
+  if(lastRailList===W.list&&activeNumber){updateNumber(activeNumber,W.q);return;}
+  const el=$('#wProg');
+  const rebuild=!lastRailList||lastRailList.length!==W.list.length||W.list.some((q,i)=>lastRailList[i]!==q);
+  lastRailList=W.list;activeNumber=null;
+  el.hidden=!W.q||W.list.length<2||byId.get(W.q)?.mc===1;
+  if(el.hidden){lastRailList=null;rail.replaceChildren();return;}
+  if(rebuild){
+    rail.innerHTML=W.list.map((q,i)=>`<button type="button" data-wgo="${esc(q)}">${i+1}</button>`).join('');
+    rail.scrollLeft=0;
+  }
+  W.list.forEach((q,i)=>{
+    const btn=rail.children[i];
+    updateNumber(btn,q);
+    btn.setAttribute('aria-current',q===W.q?'step':'false');
+    if(q===W.q)activeNumber=btn;
+  });
+  fitRail();
+}
+document.addEventListener('click',e=>{const g=e.target.closest('[data-wgo]');if(g&&$('#writer').classList.contains('on')&&W.list.includes(g.dataset.wgo)){$('#wQuestions').close();if(g.dataset.wgo===W.q)return;flushInk();commit();openWriter(g.dataset.wgo,{annot:W.annot});}});
 
 /* ======================================================================
    手写引擎（套题页批注画布 + 全屏手写页共用）
@@ -2477,12 +2528,12 @@ async function openWriter(q,opts){if(W.resetting&&W.q!==q)return;opts=opts||{};c
   if(CHEM_PAGE){$('#wAns').textContent=learningSchemeLabel(it);$('#wExpl').textContent=it.original?'参考评分要点':'答案 · 解析';}
   $('#wTitle').textContent=`#${pad(it.n)} ${it.o} · ${subjectChapter(setOf(realSetOf(it))?.ch||it.ch)}${learningMarks(it)?` · ${learningMarks(it)} 分`:''}${it.mc===1&&at.s?(at.ok?' · ✓ 答对':` · ✗ ${at.a?'你选 '+at.a:'未作答'} · 答案 ${it.L}`):''}`;
   $('#wTools').innerHTML=toolbarHtml()+`<button class="tb" data-tool="marker" aria-pressed="false" title="标记错处：点一下做错的那一问">❌</button><button class="tb" data-act="clear" title="清空本题个人笔迹，保留老师批改，可撤销">🗑</button><button class="tb wide" data-act="old" hidden aria-pressed="false" title="重做时显示上次的笔迹（淡色）">👀 上次笔迹</button>`;
-  resetView();
   wetFree();cancelStroke();setTimeout(pruneCVS,0);$('#wInner').innerHTML=sourceRecordHtml(q)+(CHEM_PAGE?subjectMaterials(it,PLAN.imgBase):'')+it.i.map((src,i)=>`<div class="strip" data-i="${i}"><img src="${IMG(src)}" alt=""${paperImageSize(src)}${inkPadCss(it,i)}><canvas data-q="${q}" data-i="${i}"></canvas></div>`+partAnswerHtml(it,i)).join('')+writerChoices(it)+`<div class="wans" id="wAnsBox" hidden></div><div class="selfmark" id="wSelf" hidden></div><div class="paper-tail" style="height:30vh"></div>`;
   if(it.partFixes)correctSubjectCanvases($('#wInner'),it,PLAN.imgBase);
   if(it.context?.length)addSubjectPartMaterials($('#wInner'),it,PLAN.imgBase);
   W.partAnswers=!!at.s;
-  wProg();
+  // Measure the new paper only after the rail and footer have their final height.
+  wStatus();resetView();
   const i=W.list.indexOf(q);$('#wPrev').disabled=i<=0;$('#wNext').disabled=i<0||i>=W.list.length-1;
   const saved=await loadInk(q);if(W.q!==q||request!==W.openSeq||generation!==SGEN||!wr.classList.contains('on'))return;
   {const inner=$('#wInner');[...inner.querySelectorAll('.strip:not(.nb):not(.ans):not(.exam-previous-strip)')].forEach((st,k)=>{if(nbHas(q,k))st.insertAdjacentHTML('afterend',nbHtml(q,k,true));});nbSlots();}
@@ -2492,7 +2543,7 @@ async function openWriter(q,opts){if(W.resetting&&W.q!==q)return;opts=opts||{};c
   setTool('pen');
   const locked=()=>false;
   document.querySelectorAll('#wInner canvas').forEach(cv=>{bindCanvas(cv,q,+cv.dataset.i,locked,()=>$('#wBody'));const img=cv.previousElementSibling;if(img.tagName!=='IMG'||(img.complete&&img.naturalWidth))fitCanvas(cv);else img.onload=()=>fitCanvas(cv);});
-  wStatus();wProg();}
+  wStatus();}
 
 /* 视图层：内容用 transform 平移+缩放，视口本身不滚动 —— 放大到哪就停在哪。
    一指拖动 = 平移（带惯性），两指 = 以指间中点为锚缩放（1×–3×），滚轮/触控板 = 平移，⌘/Ctrl+滚轮 = 缩放 */
@@ -2511,7 +2562,7 @@ function nbSlots(){const q=W.q;if(!q)return;
 function writerChoices(it){if(it.mc!==1)return '';const at=attempts[it.id]||{};return `<div class="opts writer-choices">${['A','B','C','D'].map(L=>`<button class="opt ${at.s?(L===it.L?'right':at.a===L?'wrongsel':''):at.a===L?'sel':''}" data-ans="${L}" data-q="${it.id}" ${at.s?'disabled':''}>${L}</button>`).join('')}</div>`;}
 function wStatus(){const at=attempts[W.q]||{},it=byId.get(W.q);if(!it)return;const submitted=!!at.s,isP1=it.mc===1,g=grades[W.q];
   $('#wMode').hidden=true;$('#writer').classList.remove('annot');
-  $('#wSubmit').hidden=submitted;$('#wSubmit').textContent=isP1?'提交判分':'提交本题';
+  $('#wSubmit').hidden=submitted;$('#wSubmit').textContent=isP1?'提交判分':'提交本题（查看答案）';
   $('#wSubmit').disabled=!!W.resetting||!!resetJobs[W.q]||!!roundConflicts[W.q];
   $('#wSetSubmit').hidden=true;$('#wFinal').hidden=true;
   $('#wExpl').hidden=!(isP1&&submitted);$('#wAns').hidden=isP1||!submitted;

@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
 <meta name="theme-color" content="#A51C30">
 <script>window.PLAN_SYNC={"url": "https://pijljjeypqnbypjzfewn.supabase.co", "key": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpamxqamV5cHFuYnlwanpmZXduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg0NTA2NzcsImV4cCI6MjEwNDAyNjY3N30.aEeOZHWf3sad4Xa_juNjHGQ4LeXX55aCUMql7ENvYk8", "table": "progress"};</script>
-<script src="config.js?v=20261212233410"></script>
+<script src="config.js?v=20261212235916"></script>
 <style>
 :root{--crimson:#A51C30;--crimson-d:#6F1220;--crimson-l:#C8455A;--bg:#f7f5f5;--card:#fff;--ink:#1e232a;--muted:#6e7681;--line:#e6e2e2;
   --hi:#fdf3f4;--green:#1E7A34;--green-l:#e6f4ea;--amber:#b7791f;--amber-l:#fff6e5;--sat:#f3e9eb;--radius:12px;
@@ -884,8 +884,31 @@ body:has(.writer.on,.grader.on,.lecture.on) {overscroll-behavior:none}
 .ink-more-panel .ink-more-item[aria-pressed="true"] {background:#ece2e5!important;color:#8b1b2e!important}
 .ink-more-panel .ink-icon {width:23px;height:23px}
 .ink-tools button:focus-visible,.ink-more>summary:focus-visible {outline:2px solid #80b6df;outline-offset:2px}
-.student-app .ink-workspace #wMeta {min-height:16px;height:16px;padding:0 10px;background:var(--ink-bar);border:0;margin-bottom:52px}
-.student-app .ink-workspace #wMeta #wProg {color:#f0cdd3;overflow:visible}
+/* Use the existing progress row. The floating palette tracks its lower edge. */
+.student-app #writer{--number-height:36px}
+.student-app #writer:has(#wProg[hidden]){--number-height:0px}
+.student-app #writer .ink-options{top:calc(100% + var(--number-height) + 4px)}
+.student-app #writer #wMeta{min-height:0;height:var(--number-height);padding:0 8px;background:var(--ink-bar);border:0;margin-bottom:52px}
+.student-app #writer #wMeta #wProg{height:100%;gap:0;overflow:hidden;color:#fff}
+#wProg[hidden],#wProg button[hidden]{display:none!important}
+#wNumbers{display:flex;position:relative;flex:1;min-width:0;align-items:center;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;touch-action:pan-x;gap:4px;height:100%}
+#wNumbers::-webkit-scrollbar{display:none}
+.student-app #writer #wProg button{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:3px;flex:none;min-width:40px;width:auto;height:30px;min-height:30px!important;padding:0 5px!important;margin:0;box-shadow:none;border:1px solid #ffffff54;border-radius:7px;color:#fff;background:#ffffff0a;font:600 13px/1 system-ui;font-variant-numeric:tabular-nums;touch-action:pan-x}
+.student-app #writer #wProg .rail-arrow{min-width:30px;width:30px;background:none;border:none;font-size:23px}
+#wProg .rail-arrow:disabled{opacity:.35}
+.student-app #writer #wProg button[data-state=draft]{background:#ffe6b7;border-color:#ffe6b7;color:#733c0b}
+.student-app #writer #wProg button[data-state=sent]{background:#d8f1e7;border-color:#d8f1e7;color:#135542}
+.student-app #writer #wProg button[aria-current=step]{outline:2px solid #fff;outline-offset:-1px;box-shadow:inset 0 0 0 2px #78172b}
+.student-app #writer #wProg button[data-state=empty][aria-current=step]{background:white;color:var(--ink-bar);box-shadow:none}
+#wProg [data-state]:before{display:block;flex:none}
+#wProg [data-state=draft]:before{content:"";width:11px;height:11px;background:currentColor;clip-path:polygon(0 100%,6% 69%,74% 1%,100% 27%,32% 95%)}
+#wProg [data-state=sent]:before{content:"✓";font-size:12px;font-weight:800}
+#wProg .rail-key{display:flex;flex:none;gap:10px;border-left:1px solid #ffffff40;padding-left:12px;margin-left:8px}
+#wProg .rail-key b{display:flex;align-items:center;gap:3px;font:500 11px/1 system-ui;white-space:nowrap}
+#wProg .rail-key [data-state=empty]:before{content:"";width:9px;height:9px;border:1px solid #ffffffbb;border-radius:3px}
+#wProg .rail-key [data-state=draft]{color:#ffe6b7}
+#wProg .rail-key [data-state=sent]{color:#d8f1e7}
+@media(max-width:600px){#wProg .rail-key{display:none}}
 .ink-workspace .wprog i,.ink-workspace .gprog i {position:relative;height:3px!important;background:#ffffff40;border:0}
 .ink-workspace .wprog i::after,.ink-workspace .gprog i::after {content:'';position:absolute;inset:-6px 0}
 .ink-workspace .wprog i.s,.ink-workspace .gprog i.s {background:#cee1d9}
@@ -1916,7 +1939,7 @@ function partAnswerHtml(it,i){
   addEventListener('resize',schedule);schedule();
 })();
 
-const BUILD='20261212233410';
+const BUILD='20261212235916';
 const SY=window.PLAN_SYNC||{};
 const MOCK=new URLSearchParams(location.search).get('mock');
 let PAPERS=[],SETCODES=[],SETYS={},byId=new Map(),Q2SET=new Map();
