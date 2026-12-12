@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="ESIC 学习">
 <meta name="theme-color" content="#A51C30">
 <script>window.PLAN_SYNC={"url": "https://pijljjeypqnbypjzfewn.supabase.co", "key": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpamxqamV5cHFuYnlwanpmZXduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg0NTA2NzcsImV4cCI6MjEwNDAyNjY3N30.aEeOZHWf3sad4Xa_juNjHGQ4LeXX55aCUMql7ENvYk8", "table": "progress"};</script>
-<script src="config.js?v=20261212125532"></script>
+<script src="config.js?v=20261212125651"></script>
 <style>
 :root{--crimson:#A51C30;--crimson-d:#6F1220;--crimson-l:#C8455A;--bg:#f7f5f5;--card:#fff;
   --ink:#1e232a;--muted:#6e7681;--line:#e6e2e2;--hi:#fdf3f4;--green:#1E7A34;--green-l:#e6f4ea;
@@ -1174,6 +1174,7 @@ body:has(.writer.on,.grader.on,.lecture.on) {overscroll-behavior:none}
 .exam-part-material{margin:4px 0 7px;border-left:2px solid #d5b9bb;padding-left:10px}.exam-part-material>summary{min-height:28px;display:list-item;padding:3px 0}.exam-part-material figure{margin-right:0}
 </style>
 <style>
+@media(max-width:1024px){.student-app .login-card img.shin-login{right:0}}
 #studentSubject{flex:none;max-width:32vw;min-height:36px;background:var(--card,#fff);color:var(--crimson,#941d32);border:1px solid #bda7a9;border-radius:8px;padding:4px 6px;font:600 14px system-ui,sans-serif}
 
 </style>
@@ -2069,7 +2070,7 @@ function partAnswerHtml(it,i){
   addEventListener('resize',schedule);schedule();
 })();
 
-const BUILD='20261212125532';
+const BUILD='20261212125651';
 const SY=window.PLAN_SYNC||{};
 const MOCK=new URLSearchParams(location.search).get('mock');
 const $=s=>document.querySelector(s);
