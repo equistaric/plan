@@ -647,7 +647,7 @@ function partAnswerHtml(it,i){
   addEventListener('resize',schedule);schedule();
 })();
 
-const BUILD='20261212194955';
+const BUILD='20261212212316';
 const SY=window.PLAN_SYNC||{};
 const MOCK=new URLSearchParams(location.search).get('mock');
 const $=s=>document.querySelector(s);
@@ -882,7 +882,7 @@ async function boot(){
   catch(e){setSync('fail',errMsg(e));}
 }
 let view=localStorage.getItem('fm9231.view')||'home';if(!VIEWS[view])view='home';
-function switchView(v){if(v!==view)stopRestore();view=v;localStorage.setItem('fm9231.view',v);
+function switchView(v){studyHints.close();if(v!==view)stopRestore();view=v;localStorage.setItem('fm9231.view',v);
   [...$('#mainnav').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
   for(const [k,s] of Object.entries(VIEWS))$(s).hidden=k!==v;
   if(v!=='plan')stopInline();
@@ -1008,30 +1008,72 @@ function badges(){const st=xpStats(),sk=streak(),perfect=Object.values(subs).som
 /* ======================================================================
    今天
    ====================================================================== */
+// One cover per current subject. All links still use the normal set ID.
+function academyCover(set,continuing){
+ const paperId=set?.id.split('-')[0],paper=PLAN.papers[paperId];
+ const topic=PLAN.learning?.topics?.find(t=>t.id===set?.topic);
+ const chapter=PLAN.chapters[set?.ch]||'';
+ const name=set?.hw?set.title:topic?.title||chapter||'温故知新';
+ const en=topic?.en||(!set?'Review':(set.hw?'Practice':subjectSetLabel(set)));
+ const n=set?setItems(set.id).length:0,count=set?answered(set.id):0;
+ const meta=[subject.en, paper?.label.match(/^(?:Paper |P|Unit )\d+/)?.[0]||paper?.label,set?.topic||PLAN.chapterCodes?.[set?.ch]||set?.ch].filter(Boolean);
+ return `<div class="card welcome-card plate">
+  <div class="cover-copy"><div class="plate-no">${meta.map(esc).join('　/　')}</div>
+  <h2 class="${name.length>13?'long':name.length>7?'medium':''}">${esc(name)}</h2>
+  <div class="plate-en">${esc(en)}</div>
+  <div class="plate-actions"><button ${set?'data-go="'+esc(set.id)+'"':'data-nav="rev"'}>${set?(continuing||count?'继续做题':'开始练习'):'查看复习'} <span aria-hidden="true">⟶</span></button>
+   ${n?`<span>已答 <b>${count}</b> / ${n} 题<i><i style="width:${Math.min(100,100*count/n)}%"></i></i></span>`:''}</div></div>
+  <small aria-hidden="true">EQUISTAR　 /　 ${CUR==='edx'?'EDEXCEL IAL':subject.code}</small></div>`;
+}
+function academyWeek(st,sk,lv,base,next){
+ const d=new Date(),now=(d.getDay()+6)%7;
+ d.setDate(d.getDate()-now);
+ const week=Array.from(DOW,(label,i)=>{let key=dkey(+d);d.setDate(d.getDate()+1);return {label,key,n:0}});
+ for(const [q,o] of Object.entries(attempts)){
+  if(!o.t||!byId.has(q)||(!o.s&&o.a==null))continue;
+  const day=week.find(w=>w.key===dkey(o.t));if(day)day.n++;
+ }
+ const mx=Math.max(1,...week.map(w=>w.n)),total=week.reduce((n,w)=>n+w.n,0);
+ return `<div class="card journal"><h3>本周学习<button class="folio-link" data-nav="me" aria-label="查看我的学习记录">↗</button></h3>
+ <div class="folio-stat" title="按每题最近一次作答时间统计"><strong>${total}</strong> 题 <span>连续学习 ${sk} 天</span></div>
+ <div class="folio-chart">${week.map(({label,key,n},i)=>`<div class="${i===now?'today':''}" aria-label="${key}，${n} 题" title="${key} · ${n} 题"><small>${n||''}</small><i style="height:${n?72*n/mx:2}px"></i>${label}</div>`).join('')}</div>
+ <div class="folio-xp">Lv.${lv}　${xp} XP <span>距下一级还差 ${next-xp} XP</span><div class="xpbar"><i style="width:${Math.round((xp-base)/(next-base)*100)}%"></i></div>
+ ${st.acc!=null?'选择题正确率 '+st.acc+'%':''}</div></div>`;
+}
+
 function lastUnfinished(){const last=Object.entries(attempts).filter(([q,o])=>!o.s&&byId.has(q)).sort((a,b)=>b[1].t-a[1].t)[0];if(!last)return null;
   return realSetOf(byId.get(last[0]));}
 function nextSuggest(){for(const p of (PLAN.suggestOrder||PAPERS)){const P=PLAN.papers[p];if(PLAN.learning){const sets=learningActiveSets(P).slice().sort((a,b)=>({homework:0,stage:1,final:2}[a.phase]-{homework:0,stage:1,final:2}[b.phase])||a.ch-b.ch);const s=sets.find(s=>!isDone(s.id));if(s)return s;continue;}for(const ch of P.chapters)for(const c of SETCODES){const s=P.sets.find(x=>x.ch===ch&&x.set===c);if(s&&!isDone(s.id))return s;}}return null;}
 function renderHome(){if($('#viewHome').hidden)return;const st=xpStats(),lv=lvlOf(xp),base=lvlBase(lv),next=lvlBase(lv+1),sk=streak(),td=today();
   const hour=new Date().getHours(),greet=hour<6?'夜深了':hour<12?'早上好':hour<14?'中午好':hour<18?'下午好':'晚上好';
-  let html=`<div class="card welcome-card${shinHost()}"><div class="hero2"><div class="lvl" style="--deg:${Math.round((xp-base)/(next-base)*360)}deg"><div>Lv.${lv}<small>${xp} XP</small></div></div>
-    <div style="flex:1;min-width:200px"><div class="hi">${greet}，${esc(profile.display||profile.username)} 👋</div>
-    <div class="n" style="font-size:12px">🔥 连续打卡 <b>${sk}</b> 天 · 距 Lv.${lv+1} 还差 <b>${next-xp}</b> XP${st.acc!=null?` · 选择题正确率 <b>${st.acc}%</b>`:''}</div>
-    <div class="xpbar"><i style="width:${Math.round((xp-base)/(next-base)*100)}%"></i></div>${shinSay(shinDayLine(sk))}</div></div>${shinHead()}</div>`;
-  const ls=lastUnfinished(),sug=nextSuggest();
+  $('#greeting').textContent=greet+'，'+(profile.display||profile.username)+'。';
+  $('#folioDate').textContent=new Date().toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long'});
+  const last=setOf(lastUnfinished()),ls=studentSetVisible(last)?last.id:null,sug=nextSuggest();
+  const focus=ls?last:sug;
+  let html=academyCover(focus,!!ls)+'<div class="folio-left">';
   const pend=allSets().filter(studentSetVisible).filter(s=>subs[s.id]&&!isDone(s.id));
-  html+=`<div class="card continue-card"><h3><span class="section-index">01</span> 接着做</h3>${ls?`<div class="row"><div class="tx"><b>${setName(setOf(ls))}</b> <span class="tag a">做到一半</span><small>已答 ${setItems(ls).filter(i=>attempts[i.id]&&attempts[i.id].a!=null).length}/${setItems(ls).length}</small></div><button class="primary sm" data-go="${ls}">继续</button></div>`:''}
-    ${pend.slice(0,3).map(s=>`<div class="row"><div class="tx"><b>${setName(s)}</b> <span class="tag a">已提交 · 可复习</span><small>打开原题查看反馈或继续写笔记</small></div><button class="sm" data-go="${s.id}">打开题目</button></div>`).join('')}
-    ${sug?`<div class="row"><div class="tx"><b>${setName(sug)}</b> <span class="tag m">下一套</span><small>${sug.n} 题</small></div><button class="${ls||pend.length?'':'primary'} sm" data-go="${sug.id}">开始</button></div>`:'<div class="n">全部清零 🎉</div>'}<div class="learning-flow"><span><i>1</i> 做完题</span><b>→</b><span><i>2</i> 对答案</span><b>→</b><span><i>3</i> 错题清零</span></div></div>`;
+  html+=`<div class="card continue-card"><h3>我的任务<button class="folio-link" data-nav="plan" data-all-topics>全部题目　›</button></h3>`;
+  const tasks=[...new Set([...(ls?[last]:[]),...pend.slice(0,3),...(sug?[sug]:[])])];
+  // Keep a clear route into practice when no work has been assigned yet.
+  if(!asg.length&&!pend.length&&sug&&tasks.length<3&&PLAN.learning){
+    const pool=PLAN.papers[sug.id.split('-')[0]].sets.filter(s=>s.phase===sug.phase&&!tasks.includes(s)&&s.n&&!isDone(s.id));
+    pool.sort((a,b)=>a.ch-b.ch||parseInt(a.topic?.split('.')[1]||0)-parseInt(b.topic?.split('.')[1]||0));
+    tasks.push(...pool.slice(0,3-tasks.length));
+  }
+  html+=tasks.map(s=>`<div class="row"><span class="seal" aria-hidden="true">${s.hw?'✧':esc(s.topic||PLAN.chapterCodes?.[s.ch]||String(s.ch).padStart(2,'0'))}</span><div class="tx"><b>${esc(s.hw?s.title:PLAN.chapters[s.ch])}</b><small>${esc(s.hw?'原题作答':subjectSetLabel(s))} · ${pend.includes(s)?'已提交 · 可复习':'已答 '+answered(s.id)+' / '+setItems(s.id).length+' 题'}</small></div><button class="sm" data-go="${esc(s.id)}">${pend.includes(s)?'打开题目':s.id===ls?'继续':'开始'}　›</button></div>`).join('')||'<div class="n">全部清零</div>';
+  html+='</div>';
   if(asg.length){html+=`<div class="card homework-card"><h3><span class="section-index">↗</span> 老师布置的作业</h3>${asg.slice().sort((a,b)=>(a.due||'9')<(b.due||'9')?-1:(a.due||'9')>(b.due||'9')?1:b.t-a.t).map(a=>{const d=hwDone(a),n=a.qids.filter(q=>byId.has(q)).length,late=a.due&&a.due<td&&d<n;
     return `<div class="row"><div class="tx"><b>${esc(a.title)}</b> <span class="tag ${d>=n?'g':late?'':'b'}">${d>=n?'✓ 已完成':`${d}/${n}`}</span><small>${n} 题${a.due?` · 截止 ${a.due}${late?'（已过期）':''}`:''}${a.note?` · ${esc(a.note)}`:''}</small></div><button class="${d>=n?'':'primary'} sm" data-go="${subjectHomeworkSet(a.id)}">${d>=n?'查看':d?'继续':'开始'}</button></div>`;}).join('')}</div>`;}
   const gradedSets=allSets().filter(studentSetVisible).map(s=>({s,g:setGrade(s.id)})).filter(x=>x.g.n).sort((a,b)=>{const ta=Math.max(...setItems(a.s.id).map(i=>(grades[i.id]||{}).t||0)),tb=Math.max(...setItems(b.s.id).map(i=>(grades[i.id]||{}).t||0));return tb-ta;});
   if(gradedSets.length)html+=`<div class="card feedback-card"><h3><span class="section-index">↗</span> 老师批改</h3>${gradedSets.slice(0,4).map(({s,g})=>`<div class="row"><div class="tx"><b>${setName(s)}</b> <span class="tag t">已批 ${g.n}/${setItems(s.id).length}${g.tt?` · ${g.sc}/${g.tt}`:''}</span><small>打开题目能看到老师的红笔批改和评语</small></div><button class="sm" data-go="${s.id}">去看</button></div>`).join('')}</div>`;
-  html+=`<div class="card progress-card"><h3><span class="section-index">02</span> 各卷进度</h3>${PAPERS.map(p=>{const st2=stats(p);return `<div class="row"><div class="tx"><b>${PLAN.papers[p].label}</b><small>已清零 ${st2.done}/${st2.req} 套${PLAN.papers[p].exam?` · 距考试 ${Math.ceil((new Date(PLAN.papers[p].exam)-new Date(td))/864e5)} 天`:''}</small></div><div style="width:120px"><div class="xpbar" style="margin:0"><i style="width:${st2.pct}%"></i></div></div><b style="color:var(--crimson);min-width:44px;text-align:right">${st2.pct}%</b></div>`;}).join('')}</div>`;
+  html+=`<div class="learning-flow"><span><i>1</i> 做完题</span><b>→</b><span><i>2</i> 对答案</span><b>→</b><span><i>3</i> 错题清零</span></div></div><div class="folio-right">${academyWeek(st,sk,lv,base,next)}
+    ${SHIN.on?`<div class="companion">${shinHead()}${shinSay(shinDayLine(sk))}</div>`:''}</div>`;
+  html+=`<div class="card progress-card"><h3>各卷进度</h3>${PAPERS.map(p=>{const st2=stats(p);return `<div class="row"><div class="tx"><b>${PLAN.papers[p].label}</b><small>已清零 ${st2.done}/${st2.req} 套${PLAN.papers[p].exam?` · 距考试 ${Math.ceil((new Date(PLAN.papers[p].exam)-new Date(td))/864e5)} 天`:''}</small></div><div style="width:120px"><div class="xpbar" style="margin:0"><i style="width:${st2.pct}%"></i></div></div><b style="color:var(--crimson);min-width:44px;text-align:right">${st2.pct}%</b></div>`;}).join('')}</div>`;
   const nw=todo().length,a1=Object.keys(notes).filter(q=>byId.has(q)&&byId.get(q).mc===1).length,a2=Object.keys(notes).filter(q=>byId.has(q)&&byId.get(q).mc!==1).length;
-  html+=`<div class="card review-card"><h3><span class="section-index">03</span> 复习与巩固</h3><div class="big3"><button data-rev="wrong"><b>${nw}</b><small>${SUBJECT_PAGE?'错题':'选择题错题'}</small></button>${MATH_PAGE?`<button data-rev="history"><b>${recordedItems().length}</b><small>做题记录</small></button>`:`<button data-rev="a1"><b>${a1}</b><small>选择题批注</small></button>`}<button data-rev="a2"><b>${a2}</b><small>${SUBJECT_PAGE?'手写题批注':'AS大题批注'}</small></button></div><div class="n" style="margin-top:8px">批注页里是你特意加过笔记区的题——自己标出来的复习重点。</div></div>`;
+  html+=`<div class="card review-card"><h3>复习与巩固</h3><div class="big3"><button data-rev="wrong"><b>${nw}</b><small>${SUBJECT_PAGE?'错题':'选择题错题'}</small></button>${MATH_PAGE?`<button data-rev="history"><b>${recordedItems().length}</b><small>做题记录</small></button>`:`<button data-rev="a1"><b>${a1}</b><small>选择题批注</small></button>`}<button data-rev="a2"><b>${a2}</b><small>${SUBJECT_PAGE?'手写题批注':'AS大题批注'}</small></button></div><div class="n" style="margin-top:8px">批注页里是你特意加过笔记区的题——自己标出来的复习重点。</div></div>`;
   $('#homeWrap').innerHTML=html;}
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){openSet(g.dataset.go);return;}
-  const nv=e.target.closest('[data-nav]');if(nv){switchView(nv.dataset.nav);renderAll();scrollTo(0,0);return;}
+  const nv=e.target.closest('[data-nav]');if(nv){if(nv.hasAttribute('data-all-topics')){stabRemember();doSet=null;}switchView(nv.dataset.nav);renderAll();scrollTo(0,0);return;}
   const rv=e.target.closest('[data-rev]');if(rv){revView=rv.dataset.rev;switchView('rev');renderAll();scrollTo(0,0);}});
 
 /* ======================================================================
@@ -1174,7 +1216,73 @@ function toolbarHtml(){return `<button class="tb" data-act="undo" title="撤销�
     <span class="eraopt" ${DRAW.tool==='eraser'?'':'hidden'}><span style="width:4px"></span>${ERASER_SIZES.map(([r,l])=>`<button class="esz" data-esz="${r}" aria-pressed="${DRAW.esize===r}" title="橡皮 ${l}"><i style="width:${r+4}px;height:${r+4}px"></i></button>`).join('')}<button class="tb wide" data-act="ewhole" aria-pressed="${DRAW.ewhole}" title="整笔擦除：碰到哪一笔就擦掉整笔（关 = 只擦划过的部分）">整笔</button></span>
     <span style="width:4px"></span><button class="tb wide" data-act="finger" aria-pressed="${DRAW.finger}" title="默认只有 Apple Pencil / 鼠标能写，手指用来滚动；没有笔时打开">☝️ 手指书写</button><button class="tb" data-act="shapes" aria-pressed="${DRAW.shapes}" title="图形识别（默认关）：打开后笔停住 1.5 秒，这一笔变成直线 / 圆 / 三角形 / 四边形">📐</button>`;}
 /* ---- 一套题 ---- */
-function renderSet(){const s=setOf(doSet);if(!studentSetVisible(s)){doSet=null;renderPlan();return;}
+// Strict allow-list of current homework IDs. Never infer from a year, submitted answer, or parent crop.
+const studyHints=(()=>{
+ const data={"q":{"fm9231:9231_s16_qp_11:1":1,"fm9231:9231_s16_qp_11:2":2,"fm9231:9231_s16_qp_11:3":3,"fm9231:9231_s16_qp_11:4":4,"fm9231:9231_s16_qp_11:5":5,"fm9231:9231_s16_qp_11:6":6,"fm9231:9231_s16_qp_11:7":7,"fm9231:9231_s16_qp_11:8":8,"fm9231:9231_s16_qp_11:9":9,"fm9231:9231_s16_qp_11:10":10,"fm9231:9231_s16_qp_11:11":11,"fm9231:9231_s16_qp_21:2":12,"fm9231:9231_s16_qp_21:4":13,"fm9231:9231_s16_qp_21:7":14,"fm9231:9231_s16_qp_21:8":15,"fm9231:9231_s16_qp_21:9":16,"fm9231:9231_s16_qp_21:11":17,"fm9231:9231_w16_qp_11:1":18,"fm9231:9231_w16_qp_11:2":1,"fm9231:9231_w16_qp_11:3":10,"fm9231:9231_w16_qp_11:4":19,"fm9231:9231_w16_qp_11:6":9,"fm9231:9231_w16_qp_11:8":20,"fm9231:9231_w16_qp_11:9":21,"fm9231:9231_w16_qp_11:10":6,"fm9231:9231_w16_qp_11:11":8,"fm9231:9231_w16_qp_21:2":12,"fm9231:9231_w16_qp_21:3":22,"fm9231:9231_w16_qp_21:4":12,"fm9231:9231_w16_qp_21:5":15,"fm9231:9231_w16_qp_21:6":14,"fm9231:9231_w16_qp_21:7":15,"fm9231:9231_w16_qp_21:8":23,"fm9231:9231_w16_qp_21:9":16,"fm9231:9231_s17_qp_11:1":18,"fm9231:9231_s17_qp_11:2":3,"fm9231:9231_s17_qp_11:3":20,"fm9231:9231_s17_qp_11:4":24,"fm9231:9231_s17_qp_11:5":10,"fm9231:9231_s17_qp_11:6":21,"fm9231:9231_s17_qp_11:7":1,"fm9231:9231_s17_qp_11:8":6,"fm9231:9231_s17_qp_11:9":7,"fm9231:9231_s17_qp_11:10":9,"fm9231:9231_s17_qp_11:11":4,"fm9231:9231_s17_qp_11:12":25,"fm9231:9231_s17_qp_21:2":22,"fm9231:9231_s17_qp_21:3":12,"fm9231:9231_s17_qp_21:5":13,"fm9231:9231_s17_qp_21:7":14,"fm9231:9231_s17_qp_21:8":15,"fm9231:9231_s17_qp_21:9":26,"fm9231:9231_s17_qp_21:11":16,"fm9231:9231_w17_qp_11:1":18,"fm9231:9231_w17_qp_11:2":9,"fm9231:9231_w17_qp_11:3":19,"fm9231:9231_w17_qp_11:4":1,"fm9231:9231_w17_qp_11:5":20,"fm9231:9231_w17_qp_11:6":25,"fm9231:9231_w17_qp_11:8":11,"fm9231:9231_w17_qp_11:9":7,"fm9231:9231_w17_qp_11:10":6,"fm9231:9231_w17_qp_11:11":10,"fm9231:9231_w17_qp_21:3":12,"fm9231:9231_w17_qp_21:4":17,"fm9231:9231_w17_qp_21:8":27,"fm9231:9231_w17_qp_21:10":23,"fm9231:9231_w17_qp_21:11":28,"fm9231:9231_s18_qp_11:1":21,"fm9231:9231_s18_qp_11:2":3,"fm9231:9231_s18_qp_11:3":4,"fm9231:9231_s18_qp_11:4":1,"fm9231:9231_s18_qp_11:5":18,"fm9231:9231_s18_qp_11:6":7,"fm9231:9231_s18_qp_11:7":9,"fm9231:9231_s18_qp_11:9":21,"fm9231:9231_s18_qp_11:10":25,"fm9231:9231_s18_qp_11:11":29,"fm9231:9231_s18_qp_21:3":12,"fm9231:9231_s18_qp_21:4":22,"fm9231:9231_s18_qp_21:6":15,"fm9231:9231_s18_qp_21:7":14,"fm9231:9231_s18_qp_21:8":27,"fm9231:9231_s18_qp_21:10":23,"fm9231:9231_s18_qp_21:11":13,"fm9231:9231_w18_qp_11:2":1,"fm9231:9231_w18_qp_11:3":19,"fm9231:9231_w18_qp_11:4":21,"fm9231:9231_w18_qp_11:5":10,"fm9231:9231_w18_qp_11:6":7,"fm9231:9231_w18_qp_11:7":6,"fm9231:9231_w18_qp_11:8":8,"fm9231:9231_w18_qp_11:9":4,"fm9231:9231_w18_qp_11:10":9,"fm9231:9231_w18_qp_11:11":2,"fm9231:9231_w18_qp_12:1":1,"fm9231:9231_w18_qp_12:2":10,"fm9231:9231_w18_qp_12:3":4,"fm9231:9231_w18_qp_12:4":9,"fm9231:9231_w18_qp_12:6":19,"fm9231:9231_w18_qp_12:7":18,"fm9231:9231_w18_qp_12:8":6,"fm9231:9231_w18_qp_12:9":7,"fm9231:9231_w18_qp_12:10":25,"fm9231:9231_w18_qp_12:11":21,"fm9231:9231_w18_qp_21:2":12,"fm9231:9231_w18_qp_21:4":17,"fm9231:9231_w18_qp_21:6":15,"fm9231:9231_w18_qp_21:8":14,"fm9231:9231_w18_qp_21:9":23,"fm9231:9231_w18_qp_21:11":28,"fm9231:9231_w18_qp_22:2":12,"fm9231:9231_w18_qp_22:3":13,"fm9231:9231_w18_qp_22:4":22,"fm9231:9231_w18_qp_22:6":23,"fm9231:9231_w18_qp_22:7":15,"fm9231:9231_w18_qp_22:10":16,"fm9231:9231_w18_qp_22:11":14,"fm9231:9231_s19_qp_11:1":20,"fm9231:9231_s19_qp_11:2":18,"fm9231:9231_s19_qp_11:3":8,"fm9231:9231_s19_qp_11:4":5,"fm9231:9231_s19_qp_11:5":21,"fm9231:9231_s19_qp_11:6":1,"fm9231:9231_s19_qp_11:7":9,"fm9231:9231_s19_qp_11:8":19,"fm9231:9231_s19_qp_11:9":10,"fm9231:9231_s19_qp_11:10":7,"fm9231:9231_s19_qp_11:11":4,"fm9231:9231_s19_qp_21:3":12,"fm9231:9231_s19_qp_21:4":22,"fm9231:9231_s19_qp_21:7":15,"fm9231:9231_s19_qp_21:8":14,"fm9231:9231_s19_qp_21:9":16,"fm9231:9231_s19_qp_21:11":12,"fm9231:9231_w19_qp_11:2":19,"fm9231:9231_w19_qp_11:3":5,"fm9231:9231_w19_qp_11:4":7,"fm9231:9231_w19_qp_11:5":18,"fm9231:9231_w19_qp_11:6":25,"fm9231:9231_w19_qp_11:7":1,"fm9231:9231_w19_qp_11:8":24,"fm9231:9231_w19_qp_11:9":6,"fm9231:9231_w19_qp_11:11":9,"fm9231:9231_w19_qp_21:2":22,"fm9231:9231_w19_qp_21:3":12,"fm9231:9231_w19_qp_21:4":13,"fm9231:9231_w19_qp_21:6":23,"fm9231:9231_w19_qp_21:7":15,"fm9231:9231_w19_qp_21:8":14,"fm9231:9231_w19_qp_21:10":15,"fm9231:9231_w19_qp_21:11":16,"fm9231:9231_s20_qp_11:1":30,"fm9231:9231_s20_qp_11:2":1,"fm9231:9231_s20_qp_11:3":7,"fm9231:9231_s20_qp_11:4":2,"fm9231:9231_s20_qp_11:5":25,"fm9231:9231_s20_qp_11:6":19,"fm9231:9231_s20_qp_11:7":4,"fm9231:9231_s20_qp_21:1":31,"fm9231:9231_s20_qp_21:2":32,"fm9231:9231_s20_qp_21:3":29,"fm9231:9231_s20_qp_21:4":21,"fm9231:9231_s20_qp_21:5":33,"fm9231:9231_s20_qp_21:6":21,"fm9231:9231_s20_qp_21:7":9,"fm9231:9231_s20_qp_21:8":24,"fm9231:9231_s20_qp_31:1":34,"fm9231:9231_s20_qp_31:2":13,"fm9231:9231_s20_qp_31:3":17,"fm9231:9231_s20_qp_31:4":22,"fm9231:9231_s20_qp_31:5":35,"fm9231:9231_s20_qp_31:6":12,"fm9231:9231_s20_qp_31:7":13,"fm9231:9231_s20_qp_41:1":27,"fm9231:9231_s20_qp_41:2":36,"fm9231:9231_s20_qp_41:3":37,"fm9231:9231_s20_qp_41:4":14,"fm9231:9231_s20_qp_41:5":23,"fm9231:9231_s20_qp_41:6":38,"fm9231:9231_w20_qp_11:1":39,"fm9231:9231_w20_qp_11:2":18,"fm9231:9231_w20_qp_11:3":1,"fm9231:9231_w20_qp_11:4":25,"fm9231:9231_w20_qp_11:5":19,"fm9231:9231_w20_qp_11:6":7,"fm9231:9231_w20_qp_11:7":4,"fm9231:9231_w20_qp_12:1":1,"fm9231:9231_w20_qp_12:2":3,"fm9231:9231_w20_qp_12:3":18,"fm9231:9231_w20_qp_12:4":39,"fm9231:9231_w20_qp_12:5":4,"fm9231:9231_w20_qp_12:6":30,"fm9231:9231_w20_qp_12:7":25,"fm9231:9231_w20_qp_21:1":32,"fm9231:9231_w20_qp_21:2":9,"fm9231:9231_w20_qp_21:3":24,"fm9231:9231_w20_qp_21:4":21,"fm9231:9231_w20_qp_21:5":20,"fm9231:9231_w20_qp_21:6":6,"fm9231:9231_w20_qp_21:7":10,"fm9231:9231_w20_qp_21:8":33,"fm9231:9231_w20_qp_22:1":32,"fm9231:9231_w20_qp_22:2":21,"fm9231:9231_w20_qp_22:3":29,"fm9231:9231_w20_qp_22:4":31,"fm9231:9231_w20_qp_22:5":20,"fm9231:9231_w20_qp_22:6":9,"fm9231:9231_w20_qp_22:7":6,"fm9231:9231_w20_qp_22:8":21,"fm9231:9231_w20_qp_22:9":10,"fm9231:9231_w20_qp_31:1":17,"fm9231:9231_w20_qp_31:2":13,"fm9231:9231_w20_qp_31:3":17,"fm9231:9231_w20_qp_31:4":40,"fm9231:9231_w20_qp_31:5":34,"fm9231:9231_w20_qp_31:6":12,"fm9231:9231_w20_qp_31:7":35,"fm9231:9231_w20_qp_32:1":13,"fm9231:9231_w20_qp_32:2":12,"fm9231:9231_w20_qp_32:3":40,"fm9231:9231_w20_qp_32:4":13,"fm9231:9231_w20_qp_32:5":34,"fm9231:9231_w20_qp_32:6":17,"fm9231:9231_w20_qp_32:7":35,"fm9231:9231_w20_qp_41:1":23,"fm9231:9231_w20_qp_41:2":36,"fm9231:9231_w20_qp_41:3":27,"fm9231:9231_w20_qp_41:4":14,"fm9231:9231_w20_qp_41:5":41,"fm9231:9231_w20_qp_41:6":15,"fm9231:9231_w20_qp_42:1":14,"fm9231:9231_w20_qp_42:2":36,"fm9231:9231_w20_qp_42:3":16,"fm9231:9231_w20_qp_42:4":15,"fm9231:9231_w20_qp_42:5":41,"fm9231:9231_w20_qp_42:6":23,"fm9231:9231_s21_qp_11:1":3,"fm9231:9231_s21_qp_11:2":2,"fm9231:9231_s21_qp_11:3":1,"fm9231:9231_s21_qp_11:4":39,"fm9231:9231_s21_qp_11:5":4,"fm9231:9231_s21_qp_11:6":25,"fm9231:9231_s21_qp_11:7":7,"fm9231:9231_s21_qp_21:1":24,"fm9231:9231_s21_qp_21:2":9,"fm9231:9231_s21_qp_21:3":21,"fm9231:9231_s21_qp_21:4":31,"fm9231:9231_s21_qp_21:5":6,"fm9231:9231_s21_qp_21:6":24,"fm9231:9231_s21_qp_21:7":32,"fm9231:9231_s21_qp_21:8":5,"fm9231:9231_s21_qp_31:1":35,"fm9231:9231_s21_qp_31:2":13,"fm9231:9231_s21_qp_31:3":17,"fm9231:9231_s21_qp_31:4":40,"fm9231:9231_s21_qp_31:5":13,"fm9231:9231_s21_qp_31:6":12,"fm9231:9231_s21_qp_31:7":34,"fm9231:9231_s21_qp_41:1":14,"fm9231:9231_s21_qp_41:2":27,"fm9231:9231_s21_qp_41:3":15,"fm9231:9231_s21_qp_41:4":14,"fm9231:9231_s21_qp_41:5":36,"fm9231:9231_s21_qp_41:6":38,"fm9231:9231_w21_qp_11:1":1,"fm9231:9231_w21_qp_11:2":2,"fm9231:9231_w21_qp_11:3":19,"fm9231:9231_w21_qp_11:4":39,"fm9231:9231_w21_qp_11:5":25,"fm9231:9231_w21_qp_11:6":4,"fm9231:9231_w21_qp_11:7":7,"fm9231:9231_w21_qp_12:1":39,"fm9231:9231_w21_qp_12:2":19,"fm9231:9231_w21_qp_12:3":18,"fm9231:9231_w21_qp_12:4":1,"fm9231:9231_w21_qp_12:5":4,"fm9231:9231_w21_qp_12:6":7,"fm9231:9231_w21_qp_12:7":25,"fm9231:9231_w21_qp_21:1":32,"fm9231:9231_w21_qp_21:2":24,"fm9231:9231_w21_qp_21:3":20,"fm9231:9231_w21_qp_21:4":21,"fm9231:9231_w21_qp_21:5":9,"fm9231:9231_w21_qp_21:6":6,"fm9231:9231_w21_qp_21:7":31,"fm9231:9231_w21_qp_21:8":33,"fm9231:9231_w21_qp_22:1":32,"fm9231:9231_w21_qp_22:2":31,"fm9231:9231_w21_qp_22:3":21,"fm9231:9231_w21_qp_22:4":6,"fm9231:9231_w21_qp_22:5":21,"fm9231:9231_w21_qp_22:6":10,"fm9231:9231_w21_qp_22:7":9,"fm9231:9231_w21_qp_22:8":21,"fm9231:9231_w21_qp_31:1":17,"fm9231:9231_w21_qp_31:2":35,"fm9231:9231_w21_qp_31:3":17,"fm9231:9231_w21_qp_31:4":22,"fm9231:9231_w21_qp_31:5":34,"fm9231:9231_w21_qp_31:6":13,"fm9231:9231_w21_qp_31:7":12,"fm9231:9231_w21_qp_32:1":34,"fm9231:9231_w21_qp_32:2":12,"fm9231:9231_w21_qp_32:3":13,"fm9231:9231_w21_qp_32:4":40,"fm9231:9231_w21_qp_32:5":12,"fm9231:9231_w21_qp_32:6":35,"fm9231:9231_w21_qp_32:7":13,"fm9231:9231_w21_qp_41:1":23,"fm9231:9231_w21_qp_41:2":15,"fm9231:9231_w21_qp_41:3":16,"fm9231:9231_w21_qp_41:4":14,"fm9231:9231_w21_qp_41:5":38,"fm9231:9231_w21_qp_41:6":42,"fm9231:9231_w21_qp_42:1":23,"fm9231:9231_w21_qp_42:2":16,"fm9231:9231_w21_qp_42:3":15,"fm9231:9231_w21_qp_42:4":36,"fm9231:9231_w21_qp_42:5":38,"fm9231:9231_w21_qp_42:6":14},"cards":["",["1.1  多项式方程的根","把所求式子写成根和、两两积之和与根积的组合。","把多项式首项化为 1，根和、两两积之和、三重积之和依次对应系数交替变号。若根整体变换，先由新根反解旧根再代原式并清分母。","例如平方和等于根和的平方减两倍的两两积之和。涉及倒数时先通分，确认没有零根。"],["1.3  级数求和","把分母拆成相邻因子，比较前后项。","把通项化成 f(r)−f(r+1) 或已知幂和。展开前几项和末几项，保留没消去的边界项。无穷和从部分和取极限。","先求部分分式的系数。将 r 和 r+1 分别代入通项，看相邻哪两项抵消。位移超过 1 时会留下多项边界。"],["1.7  数学归纳法","把第 k+1 项拆成已知整除的倍数和余项。","验证最小允许整数。明确写下归纳假设，改写下一步使假设中的式子出现，代入后整理到目标式。最后说明有效整数范围。","若需证明 d 整除 F(k)，假设 F(k)＝dm。选择整数 c 使 F(k+1)−cF(k) 容易提出因子 d，再说明余下的是整数。"],["1.5  极坐标","先画出一条代表性射线，哪条曲线离极点更远？","用 x＝r cosθ、y＝r sinθ 判断几何位置。面积为 ½∫r² dθ，两曲线之间用外半径平方减内半径平方。检查是否重复描过同一部分。","求两曲线交角时还要单独检查极点。若只积一块对称区域，最后乘实际重复块数。"],["2.4  积分法","优先找能把指数降低 1 或 2 的分部积分。","根式含 a²−x² 可试 x＝a sinθ，含 a²+x² 可试 x＝a sinh u。递推积分把一因子留给 dv，分部后凑回较低阶积分，并核对端点。","检查递推关系如何终止。若每次减 2，奇数和偶数会落到不同的初值，要分开算。"],["2.5  复数","把 (cosθ+i sinθ)ⁿ 按二项式展开，比较两边实部和虚部。","用 z＝eⁱˣ，则 2cos x＝z+z⁻¹，2i sin x＝z−z⁻¹。展开后配对相反次幂。等角差三角和可先求复数等比和再取实部或虚部。","实部给 cos(nθ)，虚部给 sin(nθ)。若求 cot(nθ)，将两式相除后同除以 sinⁿθ，留意分母为零的角度。"],["1.2  有理函数与图像","把无穷远处的趋势与有限位置的发散分开。","先因式分解辨别可去间断点。长除得到远处的渐近式，比较竖直渐近线左右的符号。求值域可把 y 视为参数并要求 x 有可取的实根。","先长除，把函数写成商与真分式之和。找竖直渐近线前先检查公因子，观察分母零点两侧函数符号。"],["1.6  空间向量","标出方向向量、法向量和连接两已知点的向量。","叉积给公共垂向，点积给投影。点到平面的距离为 |(P−A)·n|/|n|。异面直线可把连接向量投到两方向的叉积上。",""],["2.6  微分方程","先写对应的齐次方程，检查右端有没有与齐次解重复的项。","常系数线性方程先解特征方程。重根补 x 因子，复根写指数乘正余弦。特解按右端形式试设，若与齐次解重复再乘 x，最后用条件定常数。","特解系数确定后再加齐次通解，使用初值前把完整通解求导。最后把结果代回原方程检验。"],["2.2  线性方程组与特征值","每个特征向量必须对应哪一个对角元素？","线性系统先消元，出现零主元要单独讨论参数。特征值由 det(A−λI)＝0 求得，再解 (A−λI)v＝0 得非零特征向量。","把线性无关的特征向量依次放入 P 的列，D 同次序放特征值。用 AP＝PD 检验，再用 Aⁿ＝PDⁿP⁻¹。"],["2.4  积分法","先明确微小量是薄圆盘、圆环表面还是弧段。","根式含 a²−x² 可试 x＝a sinθ，含 a²+x² 可试 x＝a sinh u。递推积分把一因子留给 dv，分部后凑回较低阶积分，并核对端点。","对 y＝f(x)，弧元 ds＝√(1+y′²) dx；绕 x 轴的曲面面积元为 2π|y|ds，圆盘体积元为 πy²dx。先根据题目目标选择。"],["3.6  动量与碰撞","在接触点画两球心连线，把速度投影上去。","光滑碰撞切向速度不变。法向列动量守恒和分离速率＝e×接近速率。撞固定平面时用平面的法向速度为零。","只对碰撞线分量使用恢复系数。若是斜碰，将不变的切向分量与碰后法向分量重新合成，检查碰后物体在分离。"],["3.3  圆周运动","哪个位置对绳的张力或轨道的支持力要求最严格？","径向分量之和为 mv²/r。高度变化联系两处速率。绳松弛或刚要脱离接触时相应张力或支持力为零。","在顶部和底部分别沿向心方向写力的分量。最小速率条件要结合约束力非负，再用能量换算到题设起点。"],["4.2  正态分布与 t 分布推断","判断样本独立还是配对，总体方差是否已知。","配对时先取差。正态总体方差未知的单样本用 t＝(均值−假设值)/(s/√n)，自由度 n−1。独立两样本均值差的方差按两项相加。",""],["4.1  连续型随机变量","给定的是 F(x) 还是 f(x)？","由 F(x)＝P(X≤x) 积分求分布，再求导得到密度。若 Y＝g(X)，先解 g(X)≤y 对应的全部区间，再对 y 求导。","若已给 F，区间概率可直接用 F(b)−F(a)。中位数解 F(m)＝0.5，若要求密度再在各连续分段内求导。"],["4.3  卡方检验","先写出零假设成立时每格应有多少。","独立性检验 E＝行总数×列总数/总数，χ²＝Σ(O−E)²/E，自由度为 (行数−1)(列数−1)。拟合优度则按理论概率求 E 并扣除估计参数数目。",""],["3.4  胡克定律","先找刚好达到自然长的位置。","自然长 l、模量 λ 的轻弹性绳绷紧时 T＝λx/l，弹性势能为 λx²/(2l)。松绳不施力，跨越自然长要分段。","若物体从松弛进入绷紧，已下降的总距离与伸长一般不同。能量式里重力用总高度差，弹性能只用伸长量。"],["1.3  级数求和","写出相邻两项，看能否形成差分相消。","把通项化成 f(r)−f(r+1) 或已知幂和。展开前几项和末几项，保留没消去的边界项。无穷和从部分和取极限。",""],["1.7  数学归纳法","先把 k+1 时的左侧写成 k 时已有的部分加一个新变化。","验证最小允许整数。明确写下归纳假设，改写下一步使假设中的式子出现，代入后整理到目标式。最后说明有效整数范围。","求和时只多最后一项，矩阵幂多乘一次原矩阵。若是递推定义，先确认递推需要一个还是两个已知项，再确定要验证的起点数。"],["2.3  微分法","先看目标是局部展开、导数还是曲线的变化。","展开时把 f 及各阶导数在展开点的值列成表，第 n 项为 f⁽ⁿ⁾(a)(x−a)ⁿ/n!。隐式关系可反复求导后再代点。",""],["2.4  积分法","找能把复杂部分变成标准形式的代换或分部积分。","根式含 a²−x² 可试 x＝a sinθ，含 a²+x² 可试 x＝a sinh u。递推积分把一因子留给 dv，分部后凑回较低阶积分，并核对端点。",""],["3.2  刚体平衡","哪些力的作用线交于同一点？","先按作用线找垂直力臂，令合力矩为零。再沿两轴列平衡。将要滑动时检查 F＝μR，倾覆临界时支持力通过边缘。","画出接触处的法向力与可能的摩擦，重力通过质心。力矩用力乘垂直距离。若求防止滑动的最小摩擦系数，检查哪个接触点达到临界。"],["4.2  正态分布与 t 分布推断","题目要求的是置信区间还是显著性检验？","配对时先取差。正态总体方差未知的单样本用 t＝(均值−假设值)/(s/√n)，自由度 n−1。独立两样本均值差的方差按两项相加。","估计区间先找枢轴量，双侧临界值留 α/2 于两尾。总体方差未知且适用 t 模型时用样本标准差除以 √n 求标准误，最后乘临界值。"],["2.2  线性方程组与特征值","比较方程组的独立行数，或寻找方向不变的向量。","线性系统先消元，出现零主元要单独讨论参数。特征值由 det(A−λI)＝0 求得，再解 (A−λI)v＝0 得非零特征向量。",""],["1.6  空间向量","最短的连接线需要与哪些方向垂直？","叉积给公共垂向，点积给投影。点到平面的距离为 |(P−A)·n|/|n|。异面直线可把连接向量投到两方向的叉积上。","两条非平行异面直线的公垂向量可用方向向量叉积表示。若求垂足，在各线上设参数点，令连接向量与两个方向点积均为零。"],["4.2  正态分布与 t 分布推断","独立两组的差，能否使用合并方差？","配对时先取差。正态总体方差未知的单样本用 t＝(均值−假设值)/(s/√n)，自由度 n−1。独立两样本均值差的方差按两项相加。","独立且满足等方差正态假设时，用各样本自由度加权合并样本方差。均值差的标准误为 s合√(1/n₁+1/n₂)，自由度 n₁+n₂−2。"],["4.3  卡方检验","先把表格的每行与每列合计补齐。","独立性检验 E＝行总数×列总数/总数，χ²＝Σ(O−E)²/E，自由度为 (行数−1)(列数−1)。拟合优度则按理论概率求 E 并扣除估计参数数目。","在独立假设下各行的列比例应相同。合并期望频数过小的类别后要重新计算自由度，最后看右尾。"],["3.3  圆周运动","在该位置画出指向圆心的方向，先由能量找速度。","径向分量之和为 mv²/r。高度变化联系两处速率。绳松弛或刚要脱离接触时相应张力或支持力为零。",""],["2.5  复数","角度成倍出现时，把三角函数与复指数联系起来。","用 z＝eⁱˣ，则 2cos x＝z+z⁻¹，2i sin x＝z−z⁻¹。展开后配对相反次幂。等角差三角和可先求复数等比和再取实部或虚部。",""],["1.2  有理函数与图像","标出分母的零点，再看大数时分子和分母的次数。","先因式分解辨别可去间断点。长除得到远处的渐近式，比较竖直渐近线左右的符号。求值域可把 y 视为参数并要求 x 有可取的实根。",""],["2.6  微分方程","找到一阶导数前面的系数。怎样把它变成 1？","把未知函数的所有项移到左边，确认自变量是什么。在线性方程两边同除以一阶导数的系数，留意该系数为零的点。","一阶线性方程先化成 y′+P(x)y＝Q(x)。乘积分因子 exp(∫P dx)，左侧成为一个乘积的导数，再积分并使用初值。"],["2.3  微分法","先判断最高需要保留到几次幂。","展开时把 f 及各阶导数在展开点的值列成表，第 n 项为 f⁽ⁿ⁾(a)(x−a)ⁿ/n!。隐式关系可反复求导后再代点。","在 x＝0 处列各阶导数值。若函数由隐式方程定义，逐次对方程求导后在零点代入已求的低阶值。"],["2.1  双曲函数","尝试改写成 eˣ 和 e⁻ˣ。","cosh x＝(eˣ+e⁻ˣ)/2，sinh x＝(eˣ−e⁻ˣ)/2。用 cosh²x−sinh²x＝1 化简。令 u＝eˣ 解代数方程时只保留正根。",""],["3.1  抛体运动","拆成共享同一飞行时间的水平和竖直运动。","忽略阻力取竖直向上，x＝u cosθ·t，y＝u sinθ·t−gt²/2。消去 t 得轨迹，用落点或斜面方程约束，最高点竖直速度为零。",""],["3.5  变力作用下的直线运动","观察力写成时间、位置还是速度的函数。","沿选定方向列合力。含时间用 m dv/dt，含位移可改为 mv dv/dx。分离变量后代入初值，注意停止或转向位置。",""],["4.4  非参数检验","把同一对象的两个数先配成一个有符号差。","符号检验去掉零差，按二项分布处理。符号秩按非零差的绝对值排名再恢复符号。独立样本合并排名，同值取平均秩。按实际样本量和尾数查表。","明确相减顺序与备择方向。零差删除后再确定样本量，同一绝对值的差取平均秩，正负秩和应加成 n(n+1)/2。"],["4.1  连续型随机变量","写出变量范围和累积概率，尤其注意变换是否单调。","由 F(x)＝P(X≤x) 积分求分布，再求导得到密度。若 Y＝g(X)，先解 g(X)≤y 对应的全部区间，再对 y 求导。",""],["4.5  概率生成函数","先把每个独立变量各自的生成函数写出。","G(1)＝1，G′(1)＝E(X)，G″(1)＝E[X(X−1)]。方差为 G″(1)+G′(1)−G′(1)²。独立随机变量和的生成函数相乘。","独立和对应乘积，多个独立同分布变量的和对应幂。求某个总值的概率要提取对应次数的系数。"],["1.4  矩阵运算与平面变换","先对两个基向量做变换，结果就是矩阵的两列。","列向量约定下先 A 后 B 的复合为 BA。固定点满足 (M−I)x＝0。面积倍率看 |det M|，负行列式表示方向反转。",""],["3.2  刚体平衡","取一个尽量多的未知力通过的点作转轴。","先按作用线找垂直力臂，令合力矩为零。再沿两轴列平衡。将要滑动时检查 F＝μR，倾覆临界时支持力通过边缘。",""],["4.5  概率生成函数","先写 G(t)＝ΣP(X＝k)tᵏ，每个幂次对应一个取值。","G(1)＝1，G′(1)＝E(X)，G″(1)＝E[X(X−1)]。方差为 G″(1)+G′(1)−G′(1)²。独立随机变量和的生成函数相乘。",""],["4.4  非参数检验","先分清符号检验、配对秩检验与独立两样本秩和。","符号检验去掉零差，按二项分布处理。符号秩按非零差的绝对值排名再恢复符号。独立样本合并排名，同值取平均秩。按实际样本量和尾数查表。",""]]},box=document.createElement('aside');
+ box.id='studyHints';box.hidden=true;box.setAttribute('role','region');box.setAttribute('aria-label','分步提示');document.body.append(box);
+ const top=document.createElement('button');top.type='button';top.id='wHint';top.hidden=true;
+ top.setAttribute('aria-controls',box.id);top.textContent='提示';
+ document.querySelector('#writer .ink-document-bar')?.append(top);
+ const get=q=>PLAN?.learning&&Object.hasOwn(data.q,q)?data.q[q]:null;
+ const button=q=>get(q)?`<button type="button" class="sm hint-btn" data-hint="${esc(q)}" aria-expanded="false" aria-controls="studyHints">提示</button>`:'';
+ let trigger=null;
+ function close(restore=false){
+  if(!trigger)return;
+  trigger.setAttribute('aria-expanded','false');box.hidden=true;box.replaceChildren();
+  if(restore&&trigger.isConnected)trigger.focus({preventScroll:true});
+  trigger=null;
+ }
+ function writer(q){
+  close();top.hidden=!get(q);top.setAttribute('aria-expanded','false');
+  if(top.hidden)delete top.dataset.hint;else top.dataset.hint=q;
+ }
+ function locate(){
+  if(!trigger)return;
+  const r=trigger.getBoundingClientRect(),h=innerHeight,w=innerWidth;
+  const tools=trigger===top?document.querySelector('#wBody'):document.getElementById('annotbar');
+  const inset=trigger===top?tools?.getBoundingClientRect().top:tools?.getBoundingClientRect().bottom;
+  const safe=Math.min(Math.max(10,(inset||0)+8),h*.38);
+  let y=trigger===top?safe:r.bottom+7;
+  if(y+box.offsetHeight>h-14)y=r.top-box.offsetHeight-7;
+  box.style.top=Math.max(safe,Math.min(y,h-box.offsetHeight-12))+'px';
+  box.style.left=(box.dataset.side==='left'?10:w-box.offsetWidth-10)+'px';
+ }
+ function start(b){
+  const q=b.dataset.hint,it=byId.get(q),id=get(q);
+  if(trigger===b){close();return}
+  close();
+  if(!it||!id||b===top&&W.q!==q)return;
+  const [name,hint,guide,focus]=data.cards[id];
+  box.dataset.side=b.getBoundingClientRect().left>innerWidth/2?'left':'right';
+  trigger=b;b.setAttribute('aria-expanded','true');
+  box.innerHTML=`<div class="hint-line"><b>01　HINT</b><small>${esc(it.o)}</small><button type="button" data-side aria-label="移到另一侧">⇄</button><button type="button" data-dismiss aria-label="关闭提示">×</button></div><p>${esc(hint)}</p>
+   <button type="button" data-more aria-expanded="false">02　查看知识点与步骤　↓</button>`;
+  const more=box.querySelector('[data-more]');
+  more.onclick=()=>{
+   const shown=more.getAttribute('aria-expanded')==='true';
+   if(shown){box.querySelector('section')?.remove();more.textContent='02　查看知识点与步骤　↓'}
+   else{
+    more.textContent='02　收起知识点与步骤　↑';
+    const steps=guide.split('。').filter(Boolean);
+    box.insertAdjacentHTML('beforeend',`<section><b>${esc(name)}</b><ol>${steps.map(s=>`<li>${esc(s)}。</li>`).join('')}</ol>${focus?`<div class="focus">${esc(focus)}</div>`:''}</section>`);
+   }
+   more.setAttribute('aria-expanded',String(!shown));locate();
+   if(!shown&&box.scrollHeight>box.clientHeight)box.scrollTop=more.offsetTop-6;
+  };
+  box.querySelector('[data-side]').onclick=()=>{box.dataset.side=box.dataset.side==='left'?'right':'left';locate()};
+  box.querySelector('[data-dismiss]').onclick=()=>close(true);
+  box.hidden=false;box.scrollTop=0;locate();box.querySelector('[data-dismiss]').focus({preventScroll:true})
+ }
+ document.addEventListener('click',e=>{const b=e.target.closest('[data-hint]');if(b)start(b)});
+ document.addEventListener('pointerdown',e=>{if(trigger&&!box.contains(e.target)&&!trigger.contains(e.target))close()},{capture:true,passive:true});
+ document.addEventListener('keydown',e=>{if(trigger&&e.key==='Escape'){e.stopImmediatePropagation();e.preventDefault();close(true)}},true);
+ window.addEventListener('resize',()=>close());
+ window.addEventListener('wheel',e=>{if(trigger&&!box.contains(e.target))close()},{passive:true});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)close()});
+ return {button,writer,close};
+})();
+
+function renderSet(){studyHints.close();const s=setOf(doSet);if(!studentSetVisible(s)){doSet=null;renderPlan();return;}
   const items=setItems(doSet),sb=items.every(i=>attempts[i.id]?.s)?subs[doSet]:null,hw=isHW(doSet),mcItems=hw?items.filter(i=>i.mc===1):items,stItems=hw?items.filter(i=>i.mc!==1):items,isP1=hw?mcItems.length>0:isMC(doSet),a=answered(doSet),n=items.length,stg=stageOf(doSet);
   const hasInk=q=>!!inkIds[q]||!!pending.ink[q];const nAnn=items.filter(i=>hasInk(i.id)).length;
   const stTag=hw?(a>=n&&n?'<span class="tag g">✓ 已完成</span>':a?`<span class="tag b">进行中 ${a}/${n}</span>`:''):stg===3?'<span class="tag g">✓ 错题清零</span>':stg===2?'<span class="tag a">对完答案 · 待清零</span>':stg===1?'<span class="tag b">做完题</span>':sb?'<span class="tag a">已提交</span>':a?`<span class="tag b">进行中 ${a}/${n}</span>`:'';
@@ -1189,7 +1297,7 @@ function renderSet(){const s=setOf(doSet);if(!studentSetVisible(s)){doSet=null;r
       html+=`<div class="qbox ${done?(at.ok?'ok':'bad'):''}" id="q_${encodeURIComponent(it.id)}" data-no="${it.n}"><div class="qh ${done?(at.ok?'okh':'badh'):''}"><span class="no">#${pad(it.n)}</span><span class="n">${esc(it.o)}${learningTopic(it)?` · 考纲 ${learningTopic(it)}`:''}</span>${dtag(it)}<span class="grow"></span>${done?(at.ok?'<span class="res ok">✓ 答对</span>':`<span class="res bad">✗ ${at.a?`你选 ${at.a}`:'未作答'} · 答案 ${it.L}</span>`):''}${ink?'<span class="tag" title="有批注">✎</span>':''}${wrong.has(it.id)?'<span class="tag" title="在错题本里">📕</span>':''}</div>
         <div class="qimg">${it.i.map((x,k)=>`<div class="strip" data-i="${k}"><img loading="lazy" decoding="async" src="${IMG(x)}" alt=""${paperImageSize(x)}${inkPadCss(it,k)}><canvas data-q="${it.id}" data-i="${k}"></canvas></div>`).join('')}</div>
         <div class="opts">${['A','B','C','D'].map(L=>{let cls='';if(done){if(L===it.L)cls='right';else if(at.a===L)cls='wrongsel';}else if(at.a===L)cls='sel';return `<button class="opt ${cls}" data-ans="${L}" data-q="${it.id}" ${done?'disabled':''}>${L}</button>`;}).join('')}</div>
-        ${nbHas(it.id,0)?nbHtml(it.id,0,true):`<div class="nbslot" data-nbs="${it.id}"><button class="sm" data-nbadd="${it.id}">＋ 笔记区</button></div>`}<div class="qf"><button class="sm" data-write="${it.id}">打开题目</button></div>
+        ${nbHas(it.id,0)?nbHtml(it.id,0,true):`<div class="nbslot" data-nbs="${it.id}"><button class="sm" data-nbadd="${it.id}">＋ 笔记区</button></div>`}<div class="qf">${studyHints.button(it.id)}<button class="sm" data-write="${it.id}">打开题目</button></div>
         ${done?`<div class="qf"><button class="sm" data-expl="${esc(it.id)}">${CHEM_PAGE&&!ex?(it.original?'参考评分要点':'官方答案'):ex?'解析':'无解析'}</button>${!wrong.has(it.id)?`<button class="sm ghost" data-mark="${it.id}">加入错题本</button>`:''}</div>
           <div class="expl" id="ex_${encodeURIComponent(it.id)}" hidden>${ex?`<div class="row2"><b>答案：${it.L}</b> · ${esc(ex.point||'')}</div>`+['A','B','C','D'].map(L=>`<div class="row2"><span class="${L===it.L?'ok':'bad'}">${L===it.L?'✓':'✗'} ${L}</span> ${esc(ex[L]||'')}</div>`).join(''):CHEM_PAGE?subjectChoiceAnswer(it).outerHTML:'<div class="n">本题暂无解析</div>'}</div>`:''}
         </div>`;}
@@ -1203,7 +1311,7 @@ function renderSet(){const s=setOf(doSet);if(!studentSetVisible(s)){doSet=null;r
       const stt=done?(sm?(sm.full?`<b style="color:var(--green)">✓ 自评满分 ${sm.s}/${sm.t}</b>`:`<b style="color:var(--crimson)">自评 ${sm.s}/${sm.t} · 待强化</b>`):'<b style="color:#1d4ed8">已提交</b>'):ink?'写了一些':'';
       html+=`<div class="qbox ${done?(sm&&!sm.full?'bad':'ok'):''}"><div class="p2q"><div class="th" data-write="${it.id}"><img loading="lazy" src="${IMG(it.partFixes?.[0]?.question||it.i[0])}" alt=""></div>
         <div class="info"><span class="no">#${pad(it.n)}</span> ${esc(it.o)}${learningMarks(it)?` <span class="n">${learningMarks(it)} 分</span>`:''}<small>${learningTopic(it)?`考纲 ${learningTopic(it)} · `:''}${it.d?`难度 ${dstar(it)} · `:''}${it.i.length} 页${stt?' · '+stt:''}${gradeTag(it.id)}${flagged(it.id)?' · 📝 重点':''}</small></div>
-        <div style="display:flex;flex-direction:column;gap:6px"><button class="${done?'':'primary'} sm" data-write="${it.id}">${done?'打开题目':ink?'继续作答':'开始作答'}</button>${SUBJECT_PAGE&&done?`<button class="sm" data-mark="${it.id}" aria-pressed="${wrong.has(it.id)}">${wrong.has(it.id)?'已加入错题本':'加入错题本'}</button>`:''}</div></div>${sourceRecordHtml(it.id,sourceSeen)}${CHEM_PAGE?subjectMaterials(it,PLAN.imgBase):''}</div>`;}
+        <div style="display:flex;flex-direction:column;gap:6px"><button class="${done?'':'primary'} sm" data-write="${it.id}">${done?'打开题目':ink?'继续作答':'开始作答'}</button>${studyHints.button(it.id)}${SUBJECT_PAGE&&done?`<button class="sm" data-mark="${it.id}" aria-pressed="${wrong.has(it.id)}">${wrong.has(it.id)?'已加入错题本':'加入错题本'}</button>`:''}</div></div>${sourceRecordHtml(it.id,sourceSeen)}${CHEM_PAGE?subjectMaterials(it,PLAN.imgBase):''}</div>`;}
     const sn=hw?stItems.filter(i=>attempts[i.id]&&attempts[i.id].s).length:submittedN(doSet),nn=hw?stItems.length:n,gs=setGrade(doSet);
     html+=`<div class="dock2"><span class="n">已提交 <b>${sn}</b> / ${nn}${gs.n?` · 老师已批 <b>${gs.n}</b>/${nn}`:''}</span><span class="grow"></span><span class="n">打开原题，继续作答或查看反馈</span></div>`;}
 
@@ -2174,7 +2282,7 @@ document.addEventListener('click',e=>{
    ====================================================================== */
 const W={q:null,openSeq:0,old:[],showOld:false,redo:false,annot:false,list:[],prevSelf:null};
 async function openWriter(q,opts){if(W.resetting&&W.q!==q)return;opts=opts||{};const it=byId.get(q);if(!it)return;const request=++W.openSeq,generation=SGEN;W.act=0;W.pgq=null;laserClear();lassoClear();setTimeout(renderSetTabs,0);flushInk();W.q=q;W.list=doSet?setItems(doSet).map(i=>i.id):[q];W.redo=false;W.annot=false;W.showOld=false;
-  const wr=$('#writer');wr.classList.add('on');wr.classList.toggle('annot',W.annot);document.body.style.overflow='hidden';
+  studyHints.writer(q);const wr=$('#writer');wr.classList.add('on');wr.classList.toggle('annot',W.annot);document.body.style.overflow='hidden';
   $('#wMode').hidden=true;
   if(resetJobs[q])await verifyLegacyReset(q);if(W.q!==q||request!==W.openSeq||generation!==SGEN)return;
   const at=attempts[q]||{};
@@ -2264,7 +2372,7 @@ function renderSelf(){const it=byId.get(W.q),cur=selfOf(W.q),prev=W.prevSelf;con
     else{setTool('marker');tip('用 ❌ 点一下失分的那一问，再手写一句原因');}
     renderSelf();};
   paint();}
-function closeWriter(){if(W.resetting)return;{const t=doSet&&stabFind(doSet);if(t&&t.q){t.q=null;stabSave();}}VP.suspend();cancelStroke();laserClear();lassoClear();flushInk();commit();wetFree();setTimeout(pruneCVS,0);$('#writer').classList.remove('on');document.body.style.overflow='';W.q=null;W.annot=false;W.redo=false;renderAll();setTimeout(checkUpdate,800);}
+function closeWriter(){if(W.resetting)return;studyHints.writer(null);{const t=doSet&&stabFind(doSet);if(t&&t.q){t.q=null;stabSave();}}VP.suspend();cancelStroke();laserClear();lassoClear();flushInk();commit();wetFree();setTimeout(pruneCVS,0);$('#writer').classList.remove('on');document.body.style.overflow='';W.q=null;W.annot=false;W.redo=false;renderAll();setTimeout(checkUpdate,800);}
 $('#wBack').onclick=closeWriter;
 const wStep=k=>{if(W.resetting)return;const i=W.list.indexOf(W.q);const j=i+k;if(j<0||j>=W.list.length)return;flushInk();commit();const nq=W.list[j];openWriter(nq,{annot:W.annot});};
 $('#wPrev').onclick=()=>wStep(-1);$('#wNext').onclick=()=>wStep(1);
