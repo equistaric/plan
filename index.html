@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Equistar 学习空间">
 <meta name="theme-color" content="#A51C30">
 <script>window.PLAN_SYNC={"url": "https://pijljjeypqnbypjzfewn.supabase.co", "key": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpamxqamV5cHFuYnlwanpmZXduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg0NTA2NzcsImV4cCI6MjEwNDAyNjY3N30.aEeOZHWf3sad4Xa_juNjHGQ4LeXX55aCUMql7ENvYk8", "table": "progress"};</script>
-<script src="config.js?v=20261212164945"></script>
+<script src="config.js?v=20261212171034"></script>
 <style>
 :root{--crimson:#A51C30;--crimson-d:#6F1220;--crimson-l:#C8455A;--bg:#f7f5f5;--card:#fff;
   --ink:#1e232a;--muted:#6e7681;--line:#e6e2e2;--hi:#fdf3f4;--green:#1E7A34;--green-l:#e6f4ea;
@@ -1145,13 +1145,15 @@ body:has(.writer.on,.grader.on,.lecture.on) {overscroll-behavior:none}
 .preview-note-title{font-size:11px;line-height:1.5;padding:3px 4px;color:var(--muted)}
 .preview-note{width:100%;background:#fffdf5;background-image:repeating-linear-gradient(transparent 0 27px,#e6dfc6 27px 28px)}
 
-.math-topic .learning-chapter-head { flex-wrap:wrap; gap:.65rem; }
-.math-topic .learning-chapter-head h3 { flex:1 1 10em; }
-.math-topic .learning-chapter-head h3 small { display:block; margin:.25em 0 0; font-weight:400; }
-.math-topic .learning-chapter-head .learning-open { margin-inline-start:auto; }
-.math-topic details { font-size:.85rem; margin:.2rem 0 .7rem; }
+#studyReturn {margin:0 0 12px}
+.math-topic details {font-size:.85rem; margin:.3rem 0 0;overflow-wrap:anywhere}
 .math-topic summary { cursor:pointer; width:fit-content; color:var(--muted,#5b6270); }
 .math-topic ul { padding-inline-start:1.5em; line-height:1.55; }
+
+.student-app.math9709 #tabs button {white-space:nowrap;padding-inline:6px;min-width:0}
+@media(max-width:930px){.student-app.math9709 #tabs .paper-subtitle{display:none}}
+@media(max-width:520px){.student-app.math9709 #tabs{gap:3px;padding-inline:9px}.student-app.math9709 #tabs button{padding-inline:2px}}
+#meWrap:not(:has(#boardCard))>.activity-card{grid-column:1/-1}
 
 .mr-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:10px 14px;margin-bottom:16px}
 .mr-controls label{display:grid;gap:5px;color:#605a55;font:600 12px/1.5 system-ui,sans-serif}
@@ -1199,15 +1201,15 @@ const studentPortal = (() => {
   }
   const previewKey='esic.student.teacherPreviewFrom';
   function endPreview(){sessionStorage.removeItem(previewKey);}
-  // Keep teacher previews separate from any pupil who also uses this device.
-  function previewTeacher(){
+  // A teacher can practise across courses, but only their original dashboard can grade.
+  function studyTeacher(){
     const source=sessionStorage.getItem(previewKey);
     if(!source)return null;
     const [key,kind]=source.split(':');
     if(!known(key))return null;
     const row=stored(key,kind==='dashboard'?'tsession':'session');
     if(!row?.token||!subjects[key].users.includes(row.username)||(kind!=='dashboard'&&row.role!=='teacher'))return null;
-    return {key,name:subjectTeacherName(row.username)};
+    return {key,kind,username:row.username,token:row.token,name:subjectTeacherName(row.username)};
   }
   function stored(key,kind='session'){
     try{return JSON.parse(localStorage.getItem(keys[key]+'.'+kind));}catch{return null;}
@@ -1257,12 +1259,81 @@ const studentPortal = (() => {
     localStorage.setItem(keys[key]+'.session',JSON.stringify(result));
     return result;
   }
+  // The same writer, review, submission and offline queue use a separate private
+  // notebook for a teacher outside their assigned course. No pupil RPC is proxied.
+  async function teacherPractice(active,fn,a){
+    const origin=active.studyFrom;
+    if(fn==='get_grade')return {ok:true,grade:null};
+    if(fn==='board')return {ok:true,board:[]};
+    if(fn==='set_xp')return {ok:true}; // derived from this teacher's own attempts
+    const entries=[];
+    const put=(kind,item,val)=>entries.push({kind,item,val});
+    const attempt=(q,v)=>put('attempts',q,[v.a??null,v.ok??null,!!v.s]);
+    const question=(q,v)=>{
+      if('ink' in v)put('ink',q,v.ink?.length?v.ink:null);
+      if('note' in v)put('notes',q,v.note?[v.note]:null);
+      if(v.attempt)attempt(q,v.attempt);
+    };
+    let action='save',data=entries;
+    switch(fn){
+      case 'me':action='me';data={};break;
+      case 'get_ink':action='ink';data={q:a.p_qid};break;
+      case 'save_question':question(a.p_qid,a.p_payload);break;
+      case 'save_attempts':for(const v of a.p_items)attempt(v.q,v);break;
+      case 'save_note':question(a.p_qid,{note:a.p_body});break;
+      case 'save_ink':question(a.p_qid,{ink:a.p_strokes});break;
+      case 'save_wrong':for(const v of a.p_items)put('wrong',v.q,v.on?!!v.m:null);break;
+      case 'save_practice':for(const [key,bits] of Object.entries(a.p_items))put('practice',key,[bits]);break;
+      case 'save_submission':put('submissions',a.p_set,[a.p_score,a.p_total]);break;
+      default:return {ok:false,error:'forbidden'};
+    }
+    const result=await auth('physics','teacher_study_rpc',{p_origin:origin,p_token:active.token,p_course:SUBJECT_KEY,p_action:action,p_data:data});
+    if(!result.ok)return result;
+    if(result.username!==active.username&&!MOCK)return {ok:false,error:'auth'};
+    if(action==='ink')return {ok:true,strokes:result.data||[]};
+    if(action==='save')return {ok:true,revision:0};
+    const j={ok:true,profile:{username:active.username,display:active.display,role:'teacher',plan_type:'full',curr:SUBJECT_PAGE?SUBJECT_KEY:'cie'},
+      wrong:[],practice:{},attempts:{},notes:{},ink:{},submissions:{},grades:{},assignments:[],rounds:{},rounds_enabled:true};
+    for(const [kind,id,value,time] of result.data||[]){
+      if(kind==='ink')j.ink[id]=time;
+      else if(kind==='wrong')j.wrong.push({q:id,m:value,t:time});
+      else if(['practice','attempts','notes','submissions'].includes(kind))j[kind][id]=[...value,time];
+    }
+    return j;
+  }
+  function isStudy(s){
+    const teacher=studyTeacher();
+    return !!(teacher&&s?.role==='teacher'&&s.studyFrom===teacher.key&&s.username===teacher.username&&s.token===teacher.token);
+  }
+  function backToTeaching(){
+    const source=studyTeacher();
+    if(!source)return;
+    flushInk();stabRemember();saveCache();
+    endPreview();sessionStorage.setItem(choiceKey,source.key);
+    if(source.kind==='dashboard')location.href=subjects[source.key].teacher;
+    else location.reload();
+  }
+  function accountRequest(fn,args,transport){
+    if(SUBJECT_PAGE&&session?.role==='student'){
+      if(fn==='board')return auth('physics','subject_board',{p_token:args.p_token,p_subject:SUBJECT_KEY});
+      if(fn==='change_password'){
+        const master=primaryFor(session.username);
+        if(!master)throw Error('请先在物理验证统一账号');
+        return auth('physics',fn,{...args,p_token:master.token});
+      }
+    }
+    return transport(fn,args);
+  }
   // One renewal per expired token, including concurrent ink and grade requests.
   let renewal;
   function renewable(transport){
     return async (fn,args={})=>{
       const active=session;
-      const result=await transport(fn,args);
+      if(active?.studyFrom&&fn!=='login'){
+        if(!isStudy(active)||args.p_token!==active.token)return {ok:false,error:'auth'};
+        if(active.studyFrom!==SUBJECT_KEY)return teacherPractice(active,fn,args);
+      }
+      const result=await accountRequest(fn,args,transport);
       if(result?.error!=='auth'||!active||active!==session||active.role!=='student'||SUBJECT_KEY==='physics'||
           !args.p_token||fn==='logout'||!primaryFor(active.username))return result;
       if(active.token===args.p_token){
@@ -1272,11 +1343,20 @@ const studentPortal = (() => {
         if(!row||active!==session)throw Error('SWITCHED');
         active.token=row.token;
       }
-      return transport(fn,{...args,p_token:active.token});
+      return accountRequest(fn,{...args,p_token:active.token},transport);
     };
   }
   async function login(username,password){
-    if(Object.hasOwn(subjectTeachers,username.trim().toLowerCase()))return rpc('login',{p_user:username,p_pass:password});
+    const name=username.trim().toLowerCase();
+    if(Object.hasOwn(subjectTeachers,name)){
+      const from=Object.keys(subjects).find(key=>subjects[key].users.includes(name));
+      if(from===SUBJECT_KEY)return rpc('login',{p_user:username,p_pass:password});
+      const row=await auth(from,'login',{p_user:username,p_pass:password});
+      if(!row.ok||row.role!=='teacher'||row.username!==name)return {ok:false,error:'用户名或密码不对'};
+      localStorage.setItem(keys[from]+'.tsession',JSON.stringify({username:name,display:subjectTeacherName(name),token:row.token,klass:row.klass||''}));
+      sessionStorage.setItem(previewKey,from+':dashboard');
+      location.reload();return {ok:false,error:'正在进入学习工作台…'};
+    }
     const args={p_user:username,p_pass:password};
     const primary=await auth('physics','login',args);
     if(!primary.ok||primary.role!=='student')return primary;
@@ -1321,10 +1401,12 @@ const studentPortal = (() => {
       select(SUBJECT_KEY);
       history.replaceState(null,'','./'+location.search+location.hash);
     }
-    if(sessionStorage.getItem(previewKey)===SUBJECT_KEY)endPreview();
-    const teacher=previewTeacher();
-    if(teacher)session=null;
-    else endPreview();
+    const returning=sessionStorage.getItem(previewKey)===SUBJECT_KEY;
+    const teacher=studyTeacher();
+    if(sessionStorage.getItem(previewKey)&&!teacher)session=null;
+    if(returning&&teacher){endPreview();}
+    if(teacher&&!returning)session={role:'teacher',display:teacher.name,username:teacher.username,token:teacher.token,
+      studyFrom:teacher.key,plan_type:'full',curr:SUBJECT_PAGE?SUBJECT_KEY:'cie'};
     const owner=localStorage.getItem(ownerKey);
     if(!teacher&&primaryFor(owner)&&session?.role==='teacher')session=null;
     if(session?.role==='student'&&owner&&owner!==session.username){forget(SUBJECT_KEY);session=null;}
@@ -1349,8 +1431,8 @@ const studentPortal = (() => {
             if(!await recover(next,session.username))throw Error('统一登录已失效，请先验证账号');
           }
         }
-        if(session?.role==='teacher')sessionStorage.setItem(previewKey,SUBJECT_KEY);
-        if(teacher||session?.role==='teacher')sessionStorage.setItem(choiceKey,next);
+        if(session?.role==='teacher'&&!session.studyFrom)sessionStorage.setItem(previewKey,SUBJECT_KEY);
+        if(session?.role==='teacher')sessionStorage.setItem(choiceKey,next);
         else select(next);
         location.reload();
       }catch(e){picker.disabled=false;toast(errMsg(e));}
@@ -1361,7 +1443,7 @@ const studentPortal = (() => {
       if(button&&!button.disabled)switchCourse(button.dataset.course);
     });
     window.addEventListener('storage',e=>{
-      if(teacher){if(!previewTeacher())location.reload();return;}
+      if(session?.studyFrom){if(!isStudy(session)){flushInk();location.reload();}return;}
       if(!session)return;
       if(e.key===keys[SUBJECT_KEY]+'.session'&&stored(SUBJECT_KEY)?.token!==session.token){
         flushInk();location.reload();
@@ -1369,27 +1451,15 @@ const studentPortal = (() => {
     });
   }
   async function start(){
-    const teacher=previewTeacher();
+    const teacher=studyTeacher();
+    if(!teacher&&sessionStorage.getItem(previewKey)){
+      endPreview();showLogin();$('#loginErr').textContent='教师登录已失效，请重新登录';return;
+    }
     if(teacher){
-      showCourseChoices(true);
-      $('#login').hidden=true;
-      $('#viewHome').hidden=false;
-      $('#userBox').hidden=false;
-      $('#studentSubject').hidden=false;
-      $('#nameLbl').textContent=teacher.name;
-      const dashboard=sessionStorage.getItem(previewKey).endsWith(':dashboard');
-      $('#btnUser').title=dashboard?'返回教学工作台':'返回'+subjects[teacher.key].name;
-      $('#btnUser').onclick=()=>{
-        endPreview();sessionStorage.setItem(choiceKey,teacher.key);
-        if(dashboard)location.href=subjects[teacher.key].teacher;
-        else location.reload();
-      };
-      $('#syncLbl').textContent='教师只读预览';
-      document.title='Equistar 学习空间 · '+subject.name;
-      $('#viewHome h1').textContent=subject.name+'题库';
-      history.replaceState(null,'',location.pathname+location.search);
-      mountSubjectReader($('#homeWrap'),BANKS[SUBJECT_PAGE?SUBJECT_KEY:'cie']);
-      return;
+      const back=$('#studyReturn');
+      back.hidden=false;
+      back.textContent=teacher.kind==='dashboard'?'返回教学工作台':'返回'+subjects[teacher.key].name;
+      back.onclick=backToTeaching;
     }
     // Old installations often have just the original physics session.
     const primary=stored('physics');
@@ -1403,7 +1473,16 @@ const studentPortal = (() => {
     }
     return boot();
   }
-  return {current,select,bind,login,logoutOthers,start,renewable,endPreview};
+  async function leaveStudy(s,expired){
+    const source=studyTeacher();
+    endPreview();
+    if(source&&source.token===s.token){
+      localStorage.removeItem(keys[source.key]+(source.kind==='dashboard'?'.tsession':'.session'));
+      if(!expired)await auth(source.key,'logout',{p_token:s.token}).catch(()=>{});
+    }
+    $('#studyReturn').hidden=true;
+  }
+  return {current,select,bind,login,logoutOthers,start,renewable,endPreview,isStudy,leaveStudy};
 })();
 </script>
 </head>
@@ -1439,7 +1518,7 @@ const studentPortal = (() => {
   </form>
 </div>
 
-<section id="viewHome" hidden><div class="wrap page-intro"><div class="eyebrow">LEARNING DASHBOARD</div><h1>学习工作台<span class="title-dot">.</span></h1><div id="homeCourses"><div id="subjects" role="group" aria-label="选择学科"><strong>选择学科</strong><div class="course-choices"><button type="button" data-course="physics">物理</button><button type="button" data-course="math9709">数学</button><button type="button" data-course="chem9701">化学</button></div></div></div></div><div class="wrap" id="homeWrap"></div></section>
+<section id="viewHome" hidden><div class="wrap page-intro"><div class="eyebrow">LEARNING DASHBOARD</div><h1>学习工作台<span class="title-dot">.</span></h1><button id="studyReturn" class="sm" type="button" hidden></button><div id="homeCourses"><div id="subjects" role="group" aria-label="选择学科"><strong>选择学科</strong><div class="course-choices"><button type="button" data-course="physics">物理</button><button type="button" data-course="math9709">数学</button><button type="button" data-course="chem9701">化学</button></div></div></div></div><div class="wrap" id="homeWrap"></div></section>
 <section id="viewPlan" hidden><div class="stabs" id="setTabs" hidden></div><div class="tabs" id="tabs"></div><div class="wrap" id="planWrap"></div></section>
 <section id="viewRev" hidden>
   <div class="wrap pad"><div class="page-intro"><div class="eyebrow">REVIEW & REFLECT</div><h1>温故，知新<span class="title-dot">.</span></h1><p>回到值得再想一次的题，把薄弱处变成掌握。</p></div>
@@ -1954,19 +2033,20 @@ function learningPhaseTabs(){if(!PLAN.learning)return '';learningEnsurePhase();r
 function learningDirectory(P,{action='go',status=()=>'',records=()=>''}={}){
   learningEnsurePhase();const phases=learningPhases(),phase=phases.find(p=>p.id===learningPhase),visible=learningVisibleSets(P);
   const button=s=>`<button class="learning-open" data-${action}="${s.id}${action==='lkgo'?'|':''}"><span>${s.n} 题${s.originalN?' · 含原创':s.mc?'':' · 结构题'}</span><b>${esc(status(s)||'开始练习')} <span aria-hidden="true">↗</span></b></button>`;
-  if(PLAN.chapterCodes){
-    const sections=P.chapters.map(ch=>{
-      const code=PLAN.chapterCodes[ch],topic=SYL[code],sets=visible.filter(s=>s.ch===ch);
-      const controls=sets.length?sets.map(button).join(''):'<span class="learning-gap">本阶段暂未收录适题</span>';
-      return `<section class="learning-chapter math-topic"><div class="learning-chapter-head"><span>${esc(code)}</span><h3>${esc(PLAN.chapters[ch])}<small>${esc(topic.en)}</small></h3>${controls}</div><details><summary>考纲要求</summary><ul>${topic.points.map(point=>`<li>${esc(point)}</li>`).join('')}</ul></details>${records(ch)}</section>`;
-    });
-    return learningPhaseTabs()+`<div class="learning-intro"><div><span class="learning-eyebrow">CIE 9709 · ${esc(phase.years)}</span><h2>${esc(P.en)}</h2></div></div>`+sections.join('');
-  }
-  let html=learningPhaseTabs()+`<div class="learning-intro"><div><span class="learning-eyebrow">${PLAN.learning.subject==='CIE 9701'?'CIE 9701':'CIE 9702'} · ${esc(phase.years)}</span><h2>${esc(phase.label)}</h2></div><p>${learningPhase==='homework'?'依照考纲黑体小标题，收录符合当前主题与学习顺序的题目。' + '缺少适合真题时补充原创题，均注明“非真题”。':'按整章综合训练，保留整题与完整评分方案。'}</p></div>`;
+  const math=!!PLAN.chapterCodes;
+  const code=math?'CIE 9709':PLAN.learning.subject==='CIE 9701'?'CIE 9701':'CIE 9702';
+  const intro=learningPhase==='homework'
+    ?(math?'依照考纲专题与学习顺序练习，展开考纲要求可查看本节知识点。':'依照考纲黑体小标题，收录符合当前主题与学习顺序的题目。缺少适合真题时补充原创题，均注明“非真题”。')
+    :'按整章综合训练，保留整题与完整评分方案。';
+  let html=learningPhaseTabs()+`<div class="learning-intro"><div><span class="learning-eyebrow">${code}${math?' · '+esc(P.label):''} · ${esc(phase.years)}</span><h2>${esc(phase.label)}</h2></div><p>${intro}</p></div>`;
   for(const ch of P.chapters){
-    const sets=visible.filter(s=>s.ch===ch);
-    html+=`<section class="learning-chapter"><div class="learning-chapter-head"><span>${String(ch).padStart(2,'0')}</span><h3>${esc(PLAN.chapters[ch])}</h3><small>${sets.reduce((n,s)=>n+s.n,0)} 题</small></div>`;
-    if(learningPhase==='homework'){
+    const sets=visible.filter(s=>s.ch===ch),number=PLAN.chapterCodes?.[ch]||String(ch).padStart(2,'0');
+    html+=`<section class="learning-chapter${math?' math-topic':''}"><div class="learning-chapter-head"><span>${esc(number)}</span><h3>${esc(PLAN.chapters[ch])}</h3><small>${sets.reduce((n,s)=>n+s.n,0)} 题</small></div>`;
+    if(math){
+      const topic=SYL[number];
+      const controls=sets.length?sets.map(button).join(''):'<span class="learning-gap">本阶段暂未收录适题</span>';
+      html+=`<div class="learning-topic"><div><b>${learningPhase==='homework'?esc(topic.en):'整章综合'}</b><small>${esc(learningPhase==='homework'?P.en:phase.years)}</small><details><summary>考纲要求</summary><ul>${topic.points.map(point=>`<li>${esc(point)}</li>`).join('')}</ul></details></div>${controls}</div>`;
+    }else if(learningPhase==='homework'){
       const topics=PLAN.learning.topics.filter(t=>t.ch===ch);
       html+=topics.map(t=>{const s=sets.find(s=>s.topic===t.id);return `<div class="learning-topic"><div><b>${t.level==='chapter'?'':esc(t.id)+' '}${esc(t.title)}</b><small>${esc(t.en)}</small></div>${s?button(s):'<span class="learning-gap">本卷暂未选入适题</span>'}</div>`;}).join('');
     }else if(sets.length){
@@ -2188,7 +2268,7 @@ function partAnswerHtml(it,i){
   addEventListener('resize',schedule);schedule();
 })();
 
-const BUILD='20261212164945';
+const BUILD='20261212171034';
 const SY=window.PLAN_SYNC||{};
 const MOCK=new URLSearchParams(location.search).get('mock');
 const $=s=>document.querySelector(s);
@@ -2209,7 +2289,7 @@ const setItems=id=>{if(isHW(id))return hwItems(id);const s=setOf(id);if(s&&Array
 const setOf=id=>{if(!id)return null;if(isHW(id))return hwSet(id);const [p]=id.split('-');return (PLAN.papers[p]||{sets:[]}).sets.find(s=>s.id===id);};
 const isMC=id=>{const s=setOf(id);return !!(s&&s.mc);};                    // 选择题套题（CIE Paper 1 / 爱德思「选择题」）
 const setName=s=>s.record?`做题记录 · ${s.title}`:s.hw?`📚 作业 · ${s.title}`:`${subjectChapter(s.ch)} ${PLAN.chapters[s.ch]} · ${subjectSetLabel(s)}`;
-const dstar=it=>it&&it.d?'★'.repeat(it.d):'';const dtag=it=>it&&it.d?`<span class="tag" title="难度 ${it.d} 星">${'★'.repeat(it.d)}</span>`:'';   // 难度 1–3 星（2026-10-28）
+const dstar=it=>it&&it.d?'★'.repeat(it.d):'';const dtag=it=>it&&it.d?`<span class="tag" title="${MATH_PAGE?'依据分值和题序估算的':''}难度 ${it.d} 星">${'★'.repeat(it.d)}</span>`:'';   // 难度 1–3 星（2026-10-28）
 const setLabel=ys=>(PLAN.learning&&({'original':'原创练习 · 非真题','2016-2018':'2016–2018 真题','2019-2021':'2019–2021 真题','2022-2023':'阶段复习 · 2022–2023','2024-2025':'总复习 · 2024–2025'}[ys]))||(DATA.yearSets.find(y=>y.k===ys)||{}).label||ys;
 const paperLabel=p=>(DATA.papers.find(x=>x.k===p)||{}).label||p;
 
@@ -2273,7 +2353,8 @@ let xp=0,xpPushed=null;
 const inkCache={};
 const emptyPending=()=>({practice:{},wrong:{},attempts:{},notes:{},ink:{},subs:{},roundRevisions:{},xp:null});
 let pending=emptyPending();
-const ukey=k=>`ial27w.${k}.${session.username}`;
+const cacheOwner=()=>session.studyFrom&&session.studyFrom!==SUBJECT_KEY?'staff:'+session.studyFrom+':'+session.username:session.username;
+const ukey=k=>`ial27w.${k}.${cacheOwner()}`;
 function loadCache(){practice={};ptime={};wrong=new Set();mastered=new Set();wtime={};attempts={};notes={};inkIds={};subs={};grades={};redoAt={};rounds={};roundsEnabled=false;resetJobs={};roundConflicts={};asg=[];xp=0;pending=emptyPending();
   try{const c=JSON.parse(localStorage.getItem(ukey('cache'))||'null');if(c){practice=c.practice||{};ptime=c.ptime||{};wrong=new Set(c.wrong||[]);mastered=new Set(c.mastered||[]);wtime=c.wtime||{};
     attempts=c.attempts||{};notes=c.notes||{};inkIds=c.inkIds||{};subs=c.subs||{};grades=c.grades||{};redoAt=c.redoAt||{};rounds=c.rounds||{};roundsEnabled=!!c.roundsEnabled;resetJobs=c.resetJobs||{};asg=c.asg||[];xp=c.xp||0;}}catch(e){}
@@ -2284,7 +2365,7 @@ function saveCache(){if(!session)return;
 function applyServer(j){
   profile=j.profile;session.display=profile.display;session.plan_type=profile.plan_type;session.role=profile.role;
   session.curr=profile.curr||'cie';if(session.curr!==CUR)useBank(session.curr);          // 账号属于哪套课程（CIE / 爱德思）以服务器为准
-  localStorage.setItem(SKEY,JSON.stringify(session));
+  if(!session.studyFrom)localStorage.setItem(SKEY,JSON.stringify(session));
   asg=(j.assignments||[]).map(a=>({id:a.id,title:a.title||'作业',qids:a.qids||[],due:a.due||null,note:a.note||'',t:(a.t||0)*1000}));
   const pr={},pt={};for(const [id,v] of Object.entries(j.practice||{})){pr[id]=v[0]|0;pt[id]=(v[1]||0)*1000;}
   const w=new Set(),m=new Set(),wt={};for(const x of j.wrong||[]){w.add(x.q);if(x.m)m.add(x.q);wt[x.q]=(x.t||0)*1000;}
@@ -2398,15 +2479,16 @@ $('#loginForm').addEventListener('submit',async e=>{e.preventDefault();if(e.curr
     localStorage.setItem(SKEY,JSON.stringify(session));$('#inPass').value='';await boot();}
   catch(e){$('#loginErr').textContent=errMsg(e);}
   finally{$('#studentSubject').disabled=false;$('#btnLogin').disabled=!!$('#loginForm').dataset.backendPending;}});
-async function logout(expired){const s=session;flushInk();STABS.list=[];session=null;localStorage.removeItem(SKEY);resetInkState();
+async function logout(expired){const s=session;flushInk();STABS.list=[];session=null;if(!s?.studyFrom)localStorage.removeItem(SKEY);resetInkState();
   if(!expired)studentPortal.logoutOthers(s);
-  if(s&&!expired){try{await rpc('logout',{p_token:s.token});}catch(e){}}
+  if(s?.studyFrom)await studentPortal.leaveStudy(s,expired);
+  else if(s&&!expired){try{await rpc('logout',{p_token:s.token});}catch(e){}}
   showLogin();if(expired)$('#loginErr').textContent='登录已失效，请重新登录';}
 let SGEN=0;                                        // 账号代数：退出 / 换人时 +1，之前发出的请求回来一律作废
 function resetInkState(){SGEN++;lassoClear();try{boardCache=null;boardAt=0;}catch(e){}cancelStroke();for(const o of [INKS,inkCache,TG,CVS])for(const k of Object.keys(o))delete o[k];INKLOADED.clear();DRAW.dirty.clear();DRAW.lastQ=null;W.q=null;}
 async function boot(){
   if(!session){showLogin();return;}
-  if(!subjectSessionAccess(session,false)){session=null;localStorage.removeItem(SKEY);showLogin();$('#loginErr').textContent=subjectAccessError();return;}
+  if(!studentPortal.isStudy(session)&&!subjectSessionAccess(session,false)){session=null;localStorage.removeItem(SKEY);showLogin();$('#loginErr').textContent=subjectAccessError();return;}
   if(boot._user&&boot._user!==session.username)resetInkState();boot._user=session.username;   // 换了账号：清掉上一个人的笔迹缓存
   useBank(session.curr||'cie');loadCache();stabLoad();profile={username:session.username,display:session.display,role:session.role,plan_type:session.plan_type,xp};
   showApp();renderAll();
@@ -2414,7 +2496,7 @@ async function boot(){
   try{const j=await rpc('me',{p_token:session.token});
     if(active!==session)return;
     if(!j.ok){if(j.error==='auth'){logout(true);return;}throw new Error(j.error);}
-    applyServer(j);const n=migrateLegacy()+migrateEdxLocal();recalcXp(false);saveCache();showApp();renderAll();
+    applyServer(j);const n=session.studyFrom?0:migrateLegacy()+migrateEdxLocal();recalcXp(false);saveCache();showApp();renderAll();
     if(n)toast(`已把本机原有记录并入账号（${n} 项）`);
     flush();}
   catch(e){setSync('fail',errMsg(e));}
@@ -2445,7 +2527,7 @@ const commit=()=>{recalcXp(true);saveCache();flushSoon();counts();};
 /* 老师批改：grades[q] 摘要来自 me()；详情（笔迹/评语）打开题目时按需拉取 */
 const gradeOf=q=>grades[q]||null;
 const gradeStale=q=>!!(grades[q]&&redoAt[q]&&grades[q].t<redoAt[q]);   // 老师批的是重做之前的答案
-const gradeTag=q=>{const g=grades[q];if(!g)return attempts[q]&&attempts[q].s?' · <span style="color:#6366f1">待老师批改</span>':'';return g.sc!=null?` · <b style="color:#4338ca">老师 ${g.sc}/${g.tt||'?'}</b>`:' · <b style="color:#4338ca">老师已批</b>';};
+const gradeTag=q=>{const g=grades[q];if(!g)return attempts[q]&&attempts[q].s&&profile.role!=='teacher'?' · <span style="color:#6366f1">待老师批改</span>':'';return g.sc!=null?` · <b style="color:#4338ca">老师 ${g.sc}/${g.tt||'?'}</b>`:' · <b style="color:#4338ca">老师已批</b>';};
 const setGrade=id=>{let n=0,sc=0,tt=0,has=false;for(const it of setItems(id)){const g=grades[it.id];if(!g)continue;n++;if(g.sc!=null&&g.tt){sc+=g.sc;tt+=g.tt;has=true;}}return{n,sc,tt:has?tt:0};};
 const gradeRequests=new Map();let gradeRefreshRequest=0;
 async function loadGrade(q,force){if(!grades[q]&&!force)return null;if(TG[q]&&!force)return TG[q];if(!session)return;
@@ -2497,7 +2579,7 @@ function streak(){const days=activityDays();let n=0,d=new Date();for(;;){const k
 /* ======================================================================
    XP · 等级 · 成就（四套题一视同仁，不排时间线）
    ====================================================================== */
-const ptype=()=>({label:'自由',desc:SUBJECT_PAGE?'按考纲专题练习':'四套题一视同仁，做完一套清零一套',required:SETCODES,scheduled:[]});
+const ptype=()=>({label:'自由',desc:PLAN.learning?'按考纲专题练习，做完一套清零一套':'四套题一视同仁，做完一套清零一套',required:SETCODES,scheduled:[]});
 const isReq=s=>true;const schedOf=p=>null;
 const allSets=()=>PAPERS.flatMap(p=>PLAN.papers[p].sets);
 function xpStats(){const ent=Object.entries(attempts).filter(([q])=>byId.has(q));const sub=ent.filter(([q,o])=>o.s);
@@ -2533,7 +2615,15 @@ function badges(){const st=xpStats(),sk=streak(),perfect=Object.values(subs).som
     ['chapter5','🎓','五章达人','通关 5 章',cd,5],
     ['half','🌗','过半','P1+P2 套题清零过半',rd,Math.max(1,Math.ceil(rq/2))],
     ['all','👑','全部刷完','P1+P2 套题全部清零',rd,Math.max(1,rq)]];
-  return B.filter(([id])=>!MATH_PAGE||!['perfect','sharp','annot20'].includes(id)).map(([id,ic,name,desc,cur,goal])=>({id,ic,name,desc:SUBJECT_PAGE?desc.replace('P1+P2 ',''):desc,cur:Math.min(cur,goal),goal,got:cur>=goal}));}
+  if(MATH_PAGE){
+    const results=Object.entries(attempts).filter(([q,v])=>byId.has(q)&&v.s&&v.ok!=null);
+    const top=results.filter(([,v])=>v.ok).length;
+    B[1]=['perfect','💯','满分选手','结构题自评满分',st.p2full,1];
+    B[2]=['sharp','🏹','神射手','自评 50 道题且满分率达到 90%',results.length>=50&&top/results.length>=.9?1:0,1];
+    const annot=B.find(b=>b[0]==='annot20');
+    annot[3]='为 20 道结构题添加笔记';annot[4]=st.nnotes;
+  }
+  return B.map(([id,ic,name,desc,cur,goal])=>({id,ic,name,desc:SUBJECT_PAGE?desc.replace('P1+P2 ',''):desc,cur:Math.min(cur,goal),goal,got:cur>=goal}));}
 
 /* ======================================================================
    今天
@@ -2570,7 +2660,7 @@ document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g
 let paper=localStorage.getItem('ial27w.plan.tab')||'p2',doSet=null;
 function stats(p){const all=learningActiveSets(PLAN.papers[p]);const done=all.filter(s=>isDone(s.id)).length;return{req:all.length,done,pct:all.length?Math.round(done/all.length*100):0};}
 function renderTabs(){$('#tabs').innerHTML=PAPERS.map(p=>{const st=stats(p);const L=PLAN.papers[p].label.split(' ');
-  return `<button data-p="${p}" aria-pressed="${p===paper}">${L[0]} ${L[1]||''}<br><small style="font-weight:500">${st.pct}%</small></button>`;}).join('');}
+  return `<button data-p="${p}" aria-label="${esc(PLAN.papers[p].label)}" aria-pressed="${p===paper}">${L[0]}${MATH_PAGE?`<span class="paper-subtitle"> ${L[1]||''}</span>`:' '+(L[1]||'')}<br><small style="font-weight:500">${st.pct}%</small></button>`;}).join('');}
 const answered=id=>setItems(id).filter(i=>attempts[i.id]&&(attempts[i.id].a!=null||attempts[i.id].s)).length;
 const studentHasRecord=q=>!!q&&!!(attempts[q]||inkIds[q]||pending.ink[q]?.length||notes[q]||grades[q]||wrong.has(q));
 function sourceRecordHtml(q,seen){const parent=learningRecordParent(q);if(!studentHasRecord(parent)||seen?.has(parent))return '';if(seen)seen.add(parent);return `<div class="source-record"><span>${attempts[parent]?.s?'原题已作答':'原题有记录'}${gradeTag(parent)} · 保留整题笔迹与评分</span><button class="sm" data-source-record="${parent}">查看原题作答 / 批改</button></div>`;}
@@ -2619,7 +2709,7 @@ function confetti(){const cv=$('#fx');cv.hidden=false;cv.width=innerWidth;cv.hei
     if(alive&&t<160)requestAnimationFrame(f);else{x.clearRect(0,0,cv.width,cv.height);cv.hidden=true;}})();}
 /* ---- 套题标签页（GoodNotes 式）：打开过的套题排在上面，点一下切换（回到上次看到的位置；大题回到上次写的那一题），✕ 关掉；按账号记在本机 ---- */
 const STABS={list:[]};
-const stabKey=()=>session?`ial27w.stabs.${session.username}`:null;
+const stabKey=()=>session?`ial27w.stabs.${cacheOwner()}`:null;
 function stabLoad(){STABS.list=[];try{const v=JSON.parse(localStorage.getItem(stabKey())||'[]');if(Array.isArray(v))STABS.list=v.filter(t=>t&&t.id&&studentSetVisible(setOf(t.id))).slice(0,10);}catch(e){}}
 function stabSave(){if(!session)return;try{localStorage.setItem(stabKey(),JSON.stringify(STABS.list));}catch(e){}}
 const stabFind=id=>STABS.list.find(t=>t.id===id);
@@ -3676,7 +3766,7 @@ function wStatus(){const at=attempts[W.q]||{},it=byId.get(W.q);if(!it)return;con
   $('#wExpl').hidden=!(isP1&&submitted);$('#wAns').hidden=isP1||!submitted;
   const parts=hasPartAnswers(it)&&submitted;$('#wPartAnswers').hidden=!parts;$('#wPartAnswers').setAttribute('aria-pressed',parts&&W.partAnswers?'true':'false');
   $('#wInner').querySelectorAll('.part-answer').forEach(el=>el.hidden=!(parts&&W.partAnswers));
-  $('#wStatus').textContent=resetJobs[W.q]?'旧操作待核对':!submitted?'未提交 · 笔迹自动保存':isP1?(at.ok?'已提交 · 答对':'已提交 · 可查看解析'):g&&!gradeStale(W.q)?(g.sc==null?'已批注 · 可继续书写':`老师 ${g.sc}/${g.tt||'?'} · 可继续批注`):'已提交 · 待老师批改';
+  $('#wStatus').textContent=resetJobs[W.q]?'旧操作待核对':!submitted?'未提交 · 笔迹自动保存':isP1?(at.ok?'已提交 · 答对':'已提交 · 可查看解析'):g&&!gradeStale(W.q)?(g.sc==null?'已批注 · 可继续书写':`老师 ${g.sc}/${g.tt||'?'} · 可继续批注`):profile.role==='teacher'?'已提交 · 个人试做':'已提交 · 待老师批改';
   if(resetJobs[W.q])$('#wStatus').innerHTML=`旧操作待联网核对 <button data-verify-ink="${W.q}">重试核对</button>`;
   if(roundConflicts[W.q])$('#wStatus').innerHTML=`此题已在其他设备重做 <button data-reload-question="${W.q}">载入最新作答</button>`;
   if(!submitted){$('#wAnsBox').hidden=true;$('#wSelf').hidden=true;}wProg();}
@@ -3690,7 +3780,7 @@ $('#wSubmit').onclick=()=>{const q=W.q,it=byId.get(q),at=attempts[q]||{};if(!it|
   queueRound(q);DRAW.dirty.add(q);flushInk();setAttempt(q,it.mc===1?at.a:null,it.mc===1?at.a===it.L:null,true);
   if(it.mc===1&&at.a!==it.L)markWrong(q,true);completeRelatedSets(q);commit();W.partAnswers=true;wStatus();nbSlots();if(isHW(doSet))hwSync();
   if(it.mc===1){const box=$('#wInner .writer-choices');if(box)box.outerHTML=writerChoices(it);}
-  tip(it.mc===1?'已提交，可继续在原题上写笔记':'已提交给老师，可继续在原题上批注');};
+  tip(it.mc===1||profile.role==='teacher'?'已提交，可继续在原题上写笔记':'已提交给老师，可继续在原题上批注');};
 $('#wSetSubmit').onclick=()=>{if(doSet)finishP2();};
 $('#wFinal').onclick=()=>{if(doSet)finalizeSet(doSet);};
 $('#wExpl').onclick=()=>{const it=byId.get(W.q);const box=$('#wAnsBox');box.hidden=!box.hidden;
@@ -3864,7 +3954,7 @@ function renderMe(){if($('#viewMe').hidden)return;const st=xpStats(),lv=lvlOf(xp
   const B=badges(),got=B.filter(b=>b.got).length;
   html+=`<div class="card achievement-card"><h3>成就 <span class="n">${got}/${B.length}</span></h3><div class="badges2">${B.map(b=>`<div class="bd ${b.got?'':'lock'}" title="${esc(b.desc)}"><div class="ic">${b.ic}</div><b>${b.name}</b><small>${b.got?'已获得':`${b.cur}/${b.goal}`}</small></div>`).join('')}</div>
     <div class="n" style="margin-top:8px">${MATH_PAGE?'数学 XP 按本人的数学练习记录累计。手写提交 +5，自评满分再 +3，在线提交一套 +20，一套错题清零 +10，加笔记区 +2/题，掌握错题 +3。':'XP：作答 +1，选择题答对再 +1，手写提交 +5，自评满分再 +3，在线提交一套 +20，一套错题清零 +10，选择题批注 +2/题，加笔记区 +2/题，掌握错题 +3'}</div></div>`;
-  if(!SUBJECT_PAGE)html+=`<div class="card" id="boardCard"><h3>本班 XP 榜</h3><div class="n">加载中…</div></div>`;
+  if(profile.role==='student'||(!SUBJECT_PAGE&&!session.studyFrom))html+=`<div class="card" id="boardCard"><h3>本班 XP 榜</h3><div class="n">加载中…</div></div>`;
   html+=`<div class="card companion-card"><h3>小新陪刷</h3><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="shinTog" ${SHIN.on?'checked':''} style="width:auto"> 主页、刷题页的小新和做完时的小动画（不喜欢可以关掉）</label></div>`;
   html+=`<div class="card account-card"><h3>账号</h3><div class="kv"><div>用户名 <b>${esc(profile.username)}</b> · 姓名 <b>${esc(profile.display||'—')}</b></div><div>刷题计划 <b>${T.label}</b> <span class="n">${T.desc}</span></div>
     <div class="n">${npend()?`有 ${npend()} 项改动还没同步到服务器，联网后会自动补传`:'所有记录已保存在你的账号里，换设备登录即可看到'}</div>${profile.role==='teacher'?'<div><a href="teacher.html" style="color:var(--crimson)">→ 打开教师端</a></div>':''}</div>
@@ -3873,11 +3963,13 @@ function renderMe(){if($('#viewMe').hidden)return;const st=xpStats(),lv=lvlOf(xp
       <div style="display:flex;gap:8px;align-items:center"><button class="primary" id="pwOk">保存新密码</button><span class="msg" id="pwMsg"></span></div></div></details>
     <div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center"><span class="n">版本 ${BUILD}</span><button id="btnLogout">退出登录</button></div></div>`;
   $('#meWrap').innerHTML=html;
-  if(SUBJECT_PAGE){
-    $('#pwBox').hidden=true;
-    const teacherLink=$('#meWrap a[href="teacher.html"]');if(teacherLink)teacherLink.href=subject.teacher;
+  if(profile.role==='teacher'){
+    const origin=session.studyFrom||SUBJECT_KEY;
+    $('#pwBox').hidden=origin!=='physics'||origin!==SUBJECT_KEY;
+    const teacherLink=$('#meWrap a[href="teacher.html"]');
+    if(teacherLink)teacherLink.href=subjects[origin].teacher;
   }
-  if(!SUBJECT_PAGE)loadBoard().then(b=>{const el=$('#boardCard');if(!el||!b)return;const me=profile.username;const list=b.map((x,i)=>({...x,rk:i+1,xp:x.u===me?xp:x.xp}));
+  if($('#boardCard'))loadBoard().then(b=>{const el=$('#boardCard');if(!el||!b)return;const me=profile.username;const list=b.map(x=>({...x,xp:x.u===me?xp:x.xp})).sort((a,b)=>b.xp-a.xp).map((x,i)=>({...x,rk:i+1}));
     const top=list.slice(0,5);const mine=list.find(x=>x.u===me);if(mine&&mine.rk>5)top.push(mine);
     el.innerHTML=`<h3>本班 XP 榜 <span class="n">${b.length} 人</span></h3><ul class="board" style="list-style:none;margin:0;padding:0">${top.map(x=>`<li class="${x.u===me?'me':''}"><span class="rk">${x.rk<=3?['🥇','🥈','🥉'][x.rk-1]:x.rk}</span><span>${esc(x.n)}</span><span class="xp">${x.xp} XP · Lv.${lvlOf(x.xp)}</span></li>`).join('')||'<li class="n">还没有同学上榜</li>'}</ul>`;});}
 document.addEventListener('click',async e=>{
@@ -3965,7 +4057,7 @@ studentPortal.start();
     const source=document.getElementById('physicsStudent');
     script.textContent=source.textContent;source.remove();
   }else{
-    script.src='student-'+key+'.js?v=20261212164945';
+    script.src='student-'+key+'.js?v=20261212171034';
     script.onerror=()=>{
       const box=document.getElementById('login');
       box.hidden=false;

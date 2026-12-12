@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
 <meta name="theme-color" content="#A51C30">
 <script>window.PLAN_SYNC={"url": "https://pijljjeypqnbypjzfewn.supabase.co", "key": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpamxqamV5cHFuYnlwanpmZXduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg0NTA2NzcsImV4cCI6MjEwNDAyNjY3N30.aEeOZHWf3sad4Xa_juNjHGQ4LeXX55aCUMql7ENvYk8", "table": "progress"};</script>
-<script src="config.js?v=20261212164945"></script>
+<script src="config.js?v=20261212171034"></script>
 <style>
 :root{--crimson:#A51C30;--crimson-d:#6F1220;--crimson-l:#C8455A;--bg:#f7f5f5;--card:#fff;--ink:#1e232a;--muted:#6e7681;--line:#e6e2e2;
   --hi:#fdf3f4;--green:#1E7A34;--green-l:#e6f4ea;--amber:#b7791f;--amber-l:#fff6e5;--sat:#f3e9eb;--radius:12px;
@@ -991,13 +991,15 @@ body:has(.writer.on,.grader.on,.lecture.on) {overscroll-behavior:none}
 .preview-note-title{font-size:11px;line-height:1.5;padding:3px 4px;color:var(--muted)}
 .preview-note{width:100%;background:#fffdf5;background-image:repeating-linear-gradient(transparent 0 27px,#e6dfc6 27px 28px)}
 
-.math-topic .learning-chapter-head { flex-wrap:wrap; gap:.65rem; }
-.math-topic .learning-chapter-head h3 { flex:1 1 10em; }
-.math-topic .learning-chapter-head h3 small { display:block; margin:.25em 0 0; font-weight:400; }
-.math-topic .learning-chapter-head .learning-open { margin-inline-start:auto; }
-.math-topic details { font-size:.85rem; margin:.2rem 0 .7rem; }
+#studyReturn {margin:0 0 12px}
+.math-topic details {font-size:.85rem; margin:.3rem 0 0;overflow-wrap:anywhere}
 .math-topic summary { cursor:pointer; width:fit-content; color:var(--muted,#5b6270); }
 .math-topic ul { padding-inline-start:1.5em; line-height:1.55; }
+
+.student-app.math9709 #tabs button {white-space:nowrap;padding-inline:6px;min-width:0}
+@media(max-width:930px){.student-app.math9709 #tabs .paper-subtitle{display:none}}
+@media(max-width:520px){.student-app.math9709 #tabs{gap:3px;padding-inline:9px}.student-app.math9709 #tabs button{padding-inline:2px}}
+#meWrap:not(:has(#boardCard))>.activity-card{grid-column:1/-1}
 </style>
 <style>
 #subjectLink{display:inline-flex;flex:none;align-items:center;min-height:32px;padding:0 8px;color:var(--crimson);font-size:13px;font-weight:650;text-decoration:none;border-radius:6px}#subjectLink:focus-visible,#subjectLink:hover{text-decoration:underline}
@@ -1317,19 +1319,20 @@ function learningPhaseTabs(){if(!PLAN.learning)return '';learningEnsurePhase();r
 function learningDirectory(P,{action='go',status=()=>'',records=()=>''}={}){
   learningEnsurePhase();const phases=learningPhases(),phase=phases.find(p=>p.id===learningPhase),visible=learningVisibleSets(P);
   const button=s=>`<button class="learning-open" data-${action}="${s.id}${action==='lkgo'?'|':''}"><span>${s.n} 题${s.originalN?' · 含原创':s.mc?'':' · 结构题'}</span><b>${esc(status(s)||'开始练习')} <span aria-hidden="true">↗</span></b></button>`;
-  if(PLAN.chapterCodes){
-    const sections=P.chapters.map(ch=>{
-      const code=PLAN.chapterCodes[ch],topic=SYL[code],sets=visible.filter(s=>s.ch===ch);
-      const controls=sets.length?sets.map(button).join(''):'<span class="learning-gap">本阶段暂未收录适题</span>';
-      return `<section class="learning-chapter math-topic"><div class="learning-chapter-head"><span>${esc(code)}</span><h3>${esc(PLAN.chapters[ch])}<small>${esc(topic.en)}</small></h3>${controls}</div><details><summary>考纲要求</summary><ul>${topic.points.map(point=>`<li>${esc(point)}</li>`).join('')}</ul></details>${records(ch)}</section>`;
-    });
-    return learningPhaseTabs()+`<div class="learning-intro"><div><span class="learning-eyebrow">CIE 9709 · ${esc(phase.years)}</span><h2>${esc(P.en)}</h2></div></div>`+sections.join('');
-  }
-  let html=learningPhaseTabs()+`<div class="learning-intro"><div><span class="learning-eyebrow">${PLAN.learning.subject==='CIE 9701'?'CIE 9701':'CIE 9702'} · ${esc(phase.years)}</span><h2>${esc(phase.label)}</h2></div><p>${learningPhase==='homework'?'依照考纲黑体小标题，收录符合当前主题与学习顺序的题目。' + '缺少适合真题时补充原创题，均注明“非真题”。':'按整章综合训练，保留整题与完整评分方案。'}</p></div>`;
+  const math=!!PLAN.chapterCodes;
+  const code=math?'CIE 9709':PLAN.learning.subject==='CIE 9701'?'CIE 9701':'CIE 9702';
+  const intro=learningPhase==='homework'
+    ?(math?'依照考纲专题与学习顺序练习，展开考纲要求可查看本节知识点。':'依照考纲黑体小标题，收录符合当前主题与学习顺序的题目。缺少适合真题时补充原创题，均注明“非真题”。')
+    :'按整章综合训练，保留整题与完整评分方案。';
+  let html=learningPhaseTabs()+`<div class="learning-intro"><div><span class="learning-eyebrow">${code}${math?' · '+esc(P.label):''} · ${esc(phase.years)}</span><h2>${esc(phase.label)}</h2></div><p>${intro}</p></div>`;
   for(const ch of P.chapters){
-    const sets=visible.filter(s=>s.ch===ch);
-    html+=`<section class="learning-chapter"><div class="learning-chapter-head"><span>${String(ch).padStart(2,'0')}</span><h3>${esc(PLAN.chapters[ch])}</h3><small>${sets.reduce((n,s)=>n+s.n,0)} 题</small></div>`;
-    if(learningPhase==='homework'){
+    const sets=visible.filter(s=>s.ch===ch),number=PLAN.chapterCodes?.[ch]||String(ch).padStart(2,'0');
+    html+=`<section class="learning-chapter${math?' math-topic':''}"><div class="learning-chapter-head"><span>${esc(number)}</span><h3>${esc(PLAN.chapters[ch])}</h3><small>${sets.reduce((n,s)=>n+s.n,0)} 题</small></div>`;
+    if(math){
+      const topic=SYL[number];
+      const controls=sets.length?sets.map(button).join(''):'<span class="learning-gap">本阶段暂未收录适题</span>';
+      html+=`<div class="learning-topic"><div><b>${learningPhase==='homework'?esc(topic.en):'整章综合'}</b><small>${esc(learningPhase==='homework'?P.en:phase.years)}</small><details><summary>考纲要求</summary><ul>${topic.points.map(point=>`<li>${esc(point)}</li>`).join('')}</ul></details></div>${controls}</div>`;
+    }else if(learningPhase==='homework'){
       const topics=PLAN.learning.topics.filter(t=>t.ch===ch);
       html+=topics.map(t=>{const s=sets.find(s=>s.topic===t.id);return `<div class="learning-topic"><div><b>${t.level==='chapter'?'':esc(t.id)+' '}${esc(t.title)}</b><small>${esc(t.en)}</small></div>${s?button(s):'<span class="learning-gap">本卷暂未选入适题</span>'}</div>`;}).join('');
     }else if(sets.length){
@@ -1551,7 +1554,7 @@ function partAnswerHtml(it,i){
   addEventListener('resize',schedule);schedule();
 })();
 
-const BUILD='20261212164945';
+const BUILD='20261212171034';
 const SY=window.PLAN_SYNC||{};
 const MOCK=new URLSearchParams(location.search).get('mock');
 let PAPERS=[],SETCODES=[],SETYS={},byId=new Map(),Q2SET=new Map();
@@ -1613,7 +1616,7 @@ let OV=null,S={},tab='progress',sortKey='late',mxPaper=null,wbFilterP='',wbFilte
 let rsPaper=null,rsSet='',RS=null,rsLoading=false,rsSeq=0,progressView='overview';
 let TP={curr:null,at:0,index:null,loading:false,error:''},tpSeq=0;
 const isHW=id=>typeof id==='string'&&id.startsWith('hw:');
-const dstar=it=>it&&it.d?'★'.repeat(it.d):'';const dtag=it=>it&&it.d?`<span class="tag" title="难度 ${it.d} 星">${'★'.repeat(it.d)}</span>`:'';   // 难度 1–3 星（2026-10-28）
+const dstar=it=>it&&it.d?'★'.repeat(it.d):'';const dtag=it=>it&&it.d?`<span class="tag" title="${MATH_PAGE?'依据分值和题序估算的':''}难度 ${it.d} 星">${'★'.repeat(it.d)}</span>`:'';   // 难度 1–3 星（2026-10-28）
 const pkDiff=its=>PKR.d?its.filter(i=>i.d===PKR.d):its;   // 布置作业挑题：按难度筛选
 const setItems=id=>{if(isHW(id))return hwItems(id);const s=setOf(id);if(s&&Array.isArray(s.qids))return s.qids.map(q=>byId.get(q)).filter(Boolean);const [p,ch,code]=id.split('-');return DATA.items.filter(i=>i.p===p&&!i.sourceId&&i.ch===+ch&&i.ys===SETYS[code]).sort((a,b)=>a.n-b.n);};
 const setOf=id=>{if(!id)return null;if(isHW(id))return hwSet(id);const [p]=id.split('-');return (PLAN.papers[p]||{sets:[]}).sets.find(s=>s.id===id)||null;};
@@ -2668,9 +2671,12 @@ function lBoard(reset){const q=L.q,it=byId.get(q);if(!it)return;if(G.cur)G.cur=n
   const strip=(src,i)=>`<div class="gstrip" data-i="${i}"><img src="${IMG(src)}" alt=""${lPadCss(it,i)}><canvas data-i="${i}"></canvas></div>`;
   const msImg=(src,i)=>`<div class="gstrip lms" data-i="${i}"><img src="${IMG(src)}" alt=""><canvas data-i="${i}"></canvas></div>`;
   let h=lPartBoard(it,show);
-  const hasParts=CUR==='cie'&&!!CH23_LECTURE[it.id];$('#lPartsBtn').hidden=!hasParts;$('#lPartsBtn').textContent=h!==null?'原卷板书':'逐问讲解';$('#lPartsBtn').setAttribute('aria-pressed',h!==null);
+  const paired=SUBJECT_PAGE&&!mc&&ap?.some(Boolean);
+  const hasParts=paired||CUR==='cie'&&!!CH23_LECTURE[it.id],inline=paired?L.parts!==false:h!==null;
+  $('#lPartsBtn').hidden=!hasParts;$('#lPartsBtn').textContent=inline?'原卷板书':'逐问讲解';$('#lPartsBtn').setAttribute('aria-pressed',inline);
   if(h!==null){}
   else if(mc)h=it.i.map(strip).join('')+(show?lMcHtml(it)+(it.a||[]).map((x,k)=>msImg(x,400+k)).join(''):'');
+  else if(paired&&!inline)h=it.i.map(strip).join('')+(show?'<div class="lmsh">'+learningSchemeLabel(it)+'</div>'+ap.map((x,k)=>x?msImg(x,300+k):'').join('')+(ap.some(x=>!x)?(it.a||[]).map((x,k)=>msImg(x,400+k)).join(''):''):'');
   else h=it.i.map((src,i)=>strip(src,i)+(show&&hasPartAnswers(it)&&partAnswerText(it,i)?`<aside class="part-answer"><div class="part-answer-title">标准答案 · 本段小问评分要点</div>${partAnswerText(it,i)}</aside>`:ap&&show&&ap[i]?msImg(ap[i],300+i):'')).join('')+
     (show&&(!ap||(SUBJECT_PAGE&&ap.some(src=>!src)))?((it.a&&it.a.length)?`<div class="lmsh">${learningSchemeLabel(it)}</div>`+it.a.map((x,k)=>msImg(x,400+k)).join(''):'<div class="gans"><div class="sub">本题没有收录评分方案</div></div>'):'');
   $('#lInner').innerHTML=(it.context||it.sourcePages?subjectMaterials(it,PLAN.imgBase):'')+h+'<div style="height:20vh"></div>';
@@ -2769,7 +2775,7 @@ function lMark(){L.dirty=true;$('#lStatus').textContent='板书保存中…';cle
 async function lSave(){clearTimeout(L.saveT);if(!L.dirty)return;const q=L.q;L.dirty=false;try{const j=await rpc('save_ink',{p_token:session.token,p_qid:q,p_strokes:L.ink[q]||[]});if(!j.ok)throw new Error(j.error);if(L.q===q)$('#lStatus').textContent='板书已保存';}catch(e){L.dirty=true;$('#lStatus').textContent='⚠ 板书没存上：'+errMsg(e);}}
 async function lGo(k){const i=L.list.indexOf(L.q)+k;if(i<0||i>=L.list.length)return;await lSave();L.q=L.list[i];L.base=null;L.baseU=null;lLoad();}
 $('#lBack').onclick=closeLecture;$('#lPrev').onclick=()=>lGo(-1);$('#lNext').onclick=()=>lGo(1);
-$('#lPartsBtn').onclick=()=>{gCancelStroke();L.parts=!(L.parts&&!L.baseU);L.base=null;L.baseU=null;lWho();lBoard(true);};
+$('#lPartsBtn').onclick=()=>{gCancelStroke();L.parts=SUBJECT_PAGE?!L.parts:!(L.parts&&!L.baseU);L.base=null;L.baseU=null;lWho();lBoard(true);};
 $('#lAnsBtn').onclick=()=>{L.ms=!L.ms;try{localStorage.setItem('ial27w.lms',L.ms?'1':'0');}catch(e){}lBoard(false);if(L.right&&L.all[L.q])lGrid();};   // 重排板书，视图不跳
 $('#lStuBtn').onclick=()=>{L.right=!L.right;try{localStorage.setItem('ial27w.lright',L.right?'1':'0');}catch(e){}lPanels();
   requestAnimationFrame(()=>{LV.onResize();if(L.right){lLoadGrid(L.q);}});};
