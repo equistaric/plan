@@ -1,6 +1,6 @@
 {
- "name": "CIE 9709 数学学习系统",
- "short_name": "ESIC刷数学",
+ "name": "Equistar 学习空间",
+ "short_name": "Equistar 学习空间",
  "start_url": "./math.html",
  "scope": "./",
  "display": "standalone",

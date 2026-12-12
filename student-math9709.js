@@ -146,14 +146,14 @@ function setupSubjectPage(teacher) {
   if(teacher)document.querySelector('.login-card .t2').textContent=subject.users.map(subjectTeacherName).join(' · ');
   if(!SUBJECT_PAGE)return;
   document.body.classList.add(SUBJECT_KEY);
-  document.title=subject.code+' '+subject.name+(teacher?' · 教师端':'学习系统');
-  document.querySelector('header .t1').textContent=document.title;
+  document.title='Equistar 学习空间 · '+subject.name+(teacher?'教师端':'');
+  document.querySelector('header .t1').textContent=teacher?'Equistar 学习空间 · 教师端':'Equistar 学习空间';
   document.querySelector('header .t2').textContent='Equistar International College · '+subject.code;
   if(!teacher)document.querySelector('.login-card .t2').textContent=subject.code+' '+subject.en+' · Equistar International College';
   document.querySelector('.login-story .eyebrow').lastChild.textContent=' EQUISTAR · '+subject.en.toUpperCase();
   document.querySelector('.login-curricula').innerHTML=(CHEM_PAGE?['Paper 1','Paper 2','Paper 4']:['Pure','Mechanics','Statistics']).map(label=>'<span>'+label+'</span>').join('<i></i>');
   const mobileTitle=document.querySelector('meta[name="apple-mobile-web-app-title"]');
-  if(teacher&&mobileTitle)mobileTitle.content='ESIC刷'+subject.name;
+  if(teacher&&mobileTitle)mobileTitle.content='Equistar 学习空间';
   if (!teacher) setupSubjectPreview();
   const status=document.createElement('p');
   status.className='sub';status.hidden=true;status.setAttribute('role','status');
@@ -647,7 +647,7 @@ function partAnswerHtml(it,i){
   addEventListener('resize',schedule);schedule();
 })();
 
-const BUILD='20261212125651';
+const BUILD='20261212134000';
 const SY=window.PLAN_SYNC||{};
 const MOCK=new URLSearchParams(location.search).get('mock');
 const $=s=>document.querySelector(s);
@@ -661,7 +661,7 @@ const DOW='一二三四五六日';
 let tT;const toast=m=>{const e=$('#toast');e.textContent=m;e.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>e.classList.remove('show'),1900);};
 let PAPERS=[],SETCODES=[],SETYS={},byId=new Map();const CHECKS=['a','b','c'],BIT={a:4,b:2,c:1},CHECK_LABEL={a:'做完题',b:'对完答案',c:'错题清零'};
 function useBank(k){k=SUBJECT_PAGE?SUBJECT_KEY:BANKS[k]?k:'cie';CUR=k;const B=BANKS[k];PLAN=B.PLAN;DATA=B.DATA;EXPL=B.EXPL||{};SYL=B.SYL||{};PAPERS=Object.keys(PLAN.papers);SETCODES=PLAN.setOrder;SETYS=PLAN.setYears||{};byId=new Map(DATA.items.map(i=>[i.id,i]));
-  document.title=B.title;const t1=document.querySelector('header .t1'),t2=document.querySelector('header .t2');if(t1)t1.textContent=B.title;if(t2)t2.textContent='Equistar International College · '+B.sub;
+  document.title='Equistar 学习空间 · '+subject.name;const t1=document.querySelector('header .t1'),t2=document.querySelector('header .t2');if(t1)t1.textContent='Equistar 学习空间';if(t2)t2.textContent='Equistar International College · '+B.sub;
   if(!PLAN.papers[paper])paper=PLAN.defaultPaper||PAPERS[0];}
 const isHW=id=>typeof id==='string'&&(id.startsWith('hw:')||id.startsWith('record:'));
 const setItems=id=>{if(isHW(id))return hwItems(id);const s=setOf(id);if(s&&Array.isArray(s.qids))return s.qids.map(q=>byId.get(q)).filter(Boolean);const [p,ch,code]=id.split('-');return DATA.items.filter(i=>i.p===p&&!i.sourceId&&i.ch===+ch&&i.ys===SETYS[code]).sort((a,b)=>a.n-b.n);};
@@ -833,17 +833,18 @@ async function flush(){
 
 /* ---- 登录 / 启动 / 导航 ---- */
 const VIEWS={home:'#viewHome',plan:'#viewPlan',rev:'#viewRev',me:'#viewMe'};
-function showLogin(){document.title='ESIC 学生学习系统';document.querySelector('header .t1').textContent='学生学习系统';
+function showLogin(){document.title='Equistar 学习空间';document.querySelector('header .t1').textContent='Equistar 学习空间';
   document.querySelector('header .t2').textContent='Equistar International College';
   document.querySelector('.login-card .t2').textContent='使用学生账号登录，切换学科后可继续上次的练习。';
   $('#studentSubject').hidden=false;$('#studentSubject option[value=math9709]').disabled=$('#studentSubject option[value=chem9701]').disabled=false;$('#login').hidden=false;Object.values(VIEWS).forEach(s=>$(s).hidden=true);$('#mainnav').hidden=true;$('#userBox').hidden=true;setTimeout(()=>$('#inUser').focus(),50);}
-function showApp(){$('#studentSubject').hidden=profile.role==='teacher';$('#studentSubject option[value=math9709]').disabled=$('#studentSubject option[value=chem9701]').disabled=session.curr==='edx';$('#login').hidden=true;$('#mainnav').hidden=false;$('#userBox').hidden=false;$('#nameLbl').textContent=profile.display||profile.username;switchView(view);}
+function showApp(){$('#studentSubject').hidden=false;for(const btn of document.querySelectorAll('[data-course]')){btn.disabled=session.curr==='edx'&&btn.dataset.course!=='physics';btn.setAttribute('aria-pressed',String(btn.dataset.course===SUBJECT_KEY));}$('#studentSubject option[value=math9709]').disabled=$('#studentSubject option[value=chem9701]').disabled=session.curr==='edx';$('#login').hidden=true;$('#mainnav').hidden=false;$('#userBox').hidden=false;$('#nameLbl').textContent=profile.display||profile.username;if(location.hash==='#subjects'){history.replaceState(null,'',location.pathname+location.search);switchView('home');}else switchView(view);}
 $('#loginForm').addEventListener('submit',async e=>{e.preventDefault();if(e.currentTarget.dataset.backendPending)return;
   const u=$('#inUser').value.trim(),p=$('#inPass').value;if(!u||!p)return;
   $('#loginErr').textContent='';$('#btnLogin').disabled=true;
   $('#studentSubject').disabled=true;
   try{const j=await studentPortal.login(u,p);
     if(!j.ok){$('#loginErr').textContent=j.error||'登录失败';return;}
+    studentPortal.endPreview();
     session={token:j.token,username:j.username,display:j.display,role:j.role,plan_type:j.plan_type,curr:j.curr||'cie'};
     localStorage.setItem(SKEY,JSON.stringify(session));$('#inPass').value='';await boot();}
   catch(e){$('#loginErr').textContent=errMsg(e);}
@@ -2405,3 +2406,4 @@ rpc=subjectTransport(rpc);
 studentPortal.bind();
 setupSubjectPage(false);
 boot();
+if(studentPortal.isPreview())document.getElementById('mathPreviewButton')?.click();

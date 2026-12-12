@@ -1,6 +1,6 @@
 {
- "name": "ESIC 学生学习系统",
- "short_name": "ESIC 学习",
+ "name": "Equistar 学习空间",
+ "short_name": "Equistar 学习空间",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
